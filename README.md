@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  🥉 <b>3rd place</b> in the Cloudinary <a href="https://cloudinarycreators.com/hackathons/november-mini-hack-2026">November Mini-Hack: Celebrate Where You're From</a>
+</p>
+
+<p align="center">
   <a href="https://chennai-diorama.pages.dev/"><b>🌐 Open the live city → chennai-diorama.pages.dev</b></a>
 </p>
 
