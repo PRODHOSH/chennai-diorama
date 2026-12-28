@@ -1,3 +1,4 @@
+import { getFile } from '../core/fetch.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ribbon, mergeRaw, polygonGeometry, centroid, inPoly } from './geo.js';
@@ -22,14 +23,13 @@ import { beachProps, beachGeo } from './coast.js';
  */
 /** undo scripts/build-region.mjs pack(): byte planes back into columns */
 async function boxes(name) {
-  const res = await fetch(`/data/${name}.bin`); if (!res.ok) throw new Error('map data ' + name);
-  let raw = new Uint8Array(await res.arrayBuffer()); if (raw[0] === 0x1f && raw[1] === 0x8b) raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  let raw = new Uint8Array(await getFile(`/data/${name}.bin`, 'arrayBuffer')); if (raw[0] === 0x1f && raw[1] === 0x8b) raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const n = new DataView(raw.buffer).getUint32(0, true), at = (k, i) => raw[4 + k * n + i], o = { n, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), d: new Float32Array(n), a: new Float32Array(n), h: new Float32Array(n), c: new Uint8Array(n) }; let x = 0, z = 0;
   for (let i = 0; i < n; i++) { const u = at(0, i) | (at(1, i) << 8), v = at(2, i) | (at(3, i) << 8); x = ((x + ((u >>> 1) ^ -(u & 1))) << 16) >> 16; z = ((z + ((v >>> 1) ^ -(v & 1))) << 16) >> 16; o.x[i] = x / 2; o.z[i] = z / 2; o.w[i] = (at(4, i) | (at(5, i) << 8)) / 5; o.d[i] = (at(6, i) | (at(7, i) << 8)) / 5; o.a[i] = (at(8, i) / 255) * Math.PI; o.h[i] = at(9, i) / 2; o.c[i] = at(10, i); }
   return o;
 }
 export async function loadRegion(quality) {
-  const [j, t, ...parts] = await Promise.all([fetch('/data/chennai.json').then((r) => r.json()), fetch('/data/chennai-trees.bin').then((r) => r.arrayBuffer()), boxes('city-a'), ...(quality === 'low' ? [] : [boxes('city-b')])]);
+  const [j, t, ...parts] = await Promise.all([getFile('/data/chennai.json', 'json'), getFile('/data/chennai-trees.bin', 'arrayBuffer'), boxes('city-a'), ...(quality === 'low' ? [] : [boxes('city-b')])]);
   j.yards = new Int16Array(t); j.boxes = parts;
   // longest coastline, south to north, trimmed to what the camera can ever see
   const co = j.coast.map((c) => { const o = []; for (let i = 0; i < c.length; i += 2) o.push([c[i], c[i + 1]]); return o; }).sort((a, b) => b.length - a.length)[0]; if (co[0][1] < co.at(-1)[1]) co.reverse();

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { retry } from '../core/fetch.js';
 
-export async function loadCity(onProgress) {
+export const loadCity = (onProgress) => retry(() => readCity(onProgress));
+async function readCity(onProgress) {
   const res = await fetch('/data/city.json');
-  if (!res.ok) throw new Error('City data missing — run `node scripts/build-geo.mjs`');
+  if (!res.ok) throw new Error('City data missing. Run `node scripts/build-geo.mjs`');
   const total = +res.headers.get('content-length') || 0;
   if (!res.body || !total) return res.json();
   const reader = res.body.getReader();

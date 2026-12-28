@@ -1,8 +1,16 @@
 import * as THREE from 'three';
+import { retry } from './fetch.js';
 
 /** Painted source material for the city, loaded once before anything is built. */
 export const TEX = {};
-const load = (n) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => i.decode().then(() => ok(i), () => ok(i)); i.onerror = () => no(new Error('texture ' + n)); i.src = `/textures/${n}.webp`; });
+const image = (n) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => i.decode().then(() => ok(i), () => ok(i)); i.onerror = () => no(new Error('texture ' + n)); i.src = `/textures/${n}.webp`; });
+/** Stands in for a texture that never arrived, so one lost file cannot keep the city from opening. */
+function plain(n) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64 * 32;
+  const x = c.getContext('2d'); x.fillStyle = n.endsWith('-n') ? '#8080ff' : '#b3a893'; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+const load = (n) => retry(() => image(n)).catch((e) => { console.warn(e.message, 'did not load, using a plain colour'); return plain(n); });
 
 function layers(img, size, n, aniso) {
   const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
