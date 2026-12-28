@@ -1,3 +1,4 @@
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -5,7 +6,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import gsap from 'gsap';
+import { surface, setGrain } from '../core/surface.js';
+import { tiledRoof, pillar as carvedPillar, windowBars, door as panelDoor, palm, bush, tulasi, pottedPlant, pot as vessel, kattil, oonjal, vesselShelf, clock, aattukkal, bevelBox } from './craft.js';
 import { MAT, canvasTexture, kuthuvilakku, agal, Flames, garland, foldedSilk, foldedVeshti, thambalam, sweetsPlate, cow, haystack, sugarcane, bananaLeafMeal, thoranam } from './props.js';
 import { renderKolam } from '../kolam/engine.js';
 import { templeComplex } from '../world/temple.js';
@@ -33,6 +37,18 @@ function wallTex(base = '#efe3c8') {
     ctx.fillStyle = '#d29a3a'; ctx.fillRect(0, h * 0.845, w, h * 0.012);
   }, [2, 1]);
 }
+/** planar reflection: the room is rendered again from under the floor, blurred with distance and stronger at a glance */
+function polish(w, d) {
+  const m = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: innerWidth < 860 ? 384 : 1024, textureHeight: innerWidth < 860 ? 384 : 768, clipBias: 0.002, shader: { name: 'polish', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vU; varying vec3 vW; void main(){ vU = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vU; varying vec3 vW;
+      void main(){ vec2 u = vU.xy / vU.w; vec3 c = vec3(0.0); float n = 0.0; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float w = 1.0 / (1.0 + float(i * i + j * j)); c += min(texture2D(tDiffuse, u + vec2(float(i) * 0.0016, float(j) * 0.0042)).rgb, vec3(6.0)) * w; n += w; }
+        float f = 0.05 + 0.95 * pow(1.0 - abs(normalize(cameraPosition - vW).y), 4.0); vec2 g = abs(fract(vW.xz / 0.6) - 0.5); gl_FragColor = vec4(c / n, clamp(f * 0.85 + 0.06, 0.0, 0.7) * (1.0 - 0.7 * smoothstep(0.488, 0.496, max(g.x, g.y))));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` } });
+  m.material.transparent = true; m.material.depthWrite = false; m.rotation.x = -Math.PI / 2; m.position.y = 0.003; return m;
+}
 function floorTex() {
   return canvasTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#86362a'; ctx.fillRect(0, 0, w, h);
@@ -54,7 +70,7 @@ function decal(tex, size, y = 0.003) {
   m.position.y = y; m.receiveShadow = true;
   return m;
 }
-const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
+const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(Array.isArray(mat) || mat.map ? new THREE.BoxGeometry(w, h, d) : bevelBox(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
 
 /** Simple particle fountain for flower-pot crackers, boiling foam, smoke */
 class Particles {
@@ -83,9 +99,9 @@ function deepavaliScene(scene, ctx) {
   const W = 5, D = 5.2, H = 3.3;
   scene.background = new THREE.Color('#0d0f20');
   scene.fog = new THREE.Fog('#0d0f20', 9, 18);
-  const wall = new THREE.MeshStandardMaterial({ map: wallTex('#ecdcbc'), roughness: 0.95 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.25, metalness: 0.08 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const wall = surface(new THREE.MeshStandardMaterial({ map: wallTex('#e6e2d6'), roughness: 0.93 }), 'plaster');
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), surface(new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.28 }), 'oxide'));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor, polish(W, D));
   // walls with a door (right) and a window (left)
   scene.add(box(W, H, 0.2, wall, 0, H / 2, -D / 2));                       // back (puja wall)
   scene.add(box(0.2, H, 1.6, wall, -W / 2, H / 2, -1.8), box(0.2, H, 1.6, wall, -W / 2, H / 2, 1.8), box(0.2, 1.0, 2.0, wall, -W / 2, 0.5, 0), box(0.2, 0.9, 2.0, wall, -W / 2, H - 0.45, 0)); // left w/ window
@@ -110,6 +126,14 @@ function deepavaliScene(scene, ctx) {
   const opposite = box(0.4, 4, 6, new THREE.MeshStandardMaterial({ color: '#2b2a38' }), W / 2 + 4.5, 2, 0.6); scene.add(opposite);
   for (let i = 0; i < 6; i++) { const lit = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.6) })); lit.rotation.y = -Math.PI / 2; lit.position.set(W / 2 + 4.28, 1.4 + (i % 2) * 1.5, -1.6 + Math.floor(i / 2) * 1.6); scene.add(lit); }
 
+  // the rest of the room: the family swing, brass on its shelf, a clock, plants by the door
+  const sw0 = oonjal(2.55); sw0.position.set(-1.55, 0.5, 1.1); sw0.rotation.y = Math.PI / 2; scene.add(sw0);
+  const vs = vesselShelf(1.5); vs.position.set(W / 2 - 0.1, 1.5, -1.5); vs.rotation.y = -Math.PI / 2; scene.add(vs);
+  const ck = clock(); ck.position.set(-1.65, 2.2, -D / 2 + 0.1); scene.add(ck);
+  const kd0 = vessel(0.17, MAT.brass()); kd0.position.set(1.75, 0, -2.2); scene.add(kd0); const kd1 = vessel(0.13, MAT.copper()); kd1.position.set(2.15, 0, -2.05); scene.add(kd1);
+  for (const x of [-W / 2 + 0.115, W / 2 - 0.115]) if (x < 0) scene.add(box(0.03, 0.14, D, MAT.teakDark(), x, 0.07, 0)); scene.add(box(W, 0.14, 0.03, MAT.teakDark(), 0, 0.07, -D / 2 + 0.115));
+  const pl = pottedPlant(1.1, '#2f6a35'); pl.position.set(W / 2 + 0.75, 0, -0.35); scene.add(pl);
+
   // ---- the puja niche (maadam) with its shelf
   const niche = new THREE.Group(); niche.position.set(0, 0, -D / 2 + 0.11);
   niche.add(box(1.5, 1.7, 0.02, MAT.lime('#f3e9d2'), 0, 1.55, 0.0));
@@ -123,8 +147,8 @@ function deepavaliScene(scene, ctx) {
     c.strokeStyle = '#e2c47e'; c.lineWidth = 6; c.strokeRect(48, 48, w - 96, h - 96);
     for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; c.fillStyle = '#e2c47e'; c.beginPath(); c.ellipse(w / 2 + Math.cos(a) * 160, h * 0.56 + Math.sin(a) * 160, 14, 6, a, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = '#f6e3b0'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '700 110px "Noto Serif Tamil", serif'; c.fillText('உ', w / 2, h * 0.22);
-    c.font = '700 150px "Noto Serif Tamil", serif'; c.fillText('ஓம்', w / 2, h * 0.58);
+    c.font = '700 110px "Arima Variable", sans-serif'; c.fillText('உ', w / 2, h * 0.22);
+    c.font = '700 150px "Arima Variable", sans-serif'; c.fillText('ஓம்', w / 2, h * 0.58);
   });
   const frame = box(0.62, 0.78, 0.04, new THREE.MeshStandardMaterial({ map: pic, roughness: 0.5 }), 0, 1.62, 0.1); niche.add(frame);
   niche.add(garland(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.32, 2.02, 0.14), new THREE.Vector3(-0.2, 1.5, 0.16), new THREE.Vector3(0, 1.32, 0.17), new THREE.Vector3(0.2, 1.5, 0.16), new THREE.Vector3(0.32, 2.02, 0.14)]), 90));
@@ -166,16 +190,16 @@ function deepavaliScene(scene, ctx) {
   const legCup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.03, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#d0d4d8', metalness: 1, roughness: 0.3, side: THREE.DoubleSide })); legCup.position.set(0.62, 0.02, 1.42); scene.add(legCup);
   const th = thambalam(); th.position.set(0.55, 0, -1.55); scene.add(th);
   // a box of crackers by the door
-  const crackerTex = canvasTexture(256, 160, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e2382a'); g.addColorStop(1, '#f2b230'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b3a'; c.fillRect(0, h * 0.62, w, h * 0.38); for (let i = 0; i < 9; i++) { c.fillStyle = ['#ffe680', '#7fd3ff', '#ff79c6'][i % 3]; c.beginPath(); const x = 20 + i * 26; c.moveTo(x, 30); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 6 : 14; c.lineTo(x + Math.cos(a) * r, 40 + Math.sin(a) * r); } c.fill(); } c.fillStyle = '#fff'; c.font = '700 34px "Noto Serif Tamil", serif'; c.textAlign = 'center'; c.fillText('பட்டாசு', w / 2, h * 0.86); });
+  const crackerTex = canvasTexture(256, 160, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e2382a'); g.addColorStop(1, '#f2b230'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b3a'; c.fillRect(0, h * 0.62, w, h * 0.38); for (let i = 0; i < 9; i++) { c.fillStyle = ['#ffe680', '#7fd3ff', '#ff79c6'][i % 3]; c.beginPath(); const x = 20 + i * 26; c.moveTo(x, 30); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 6 : 14; c.lineTo(x + Math.cos(a) * r, 40 + Math.sin(a) * r); } c.fill(); } c.fillStyle = '#fff'; c.font = '700 34px "Arima Variable", sans-serif'; c.textAlign = 'center'; c.fillText('பட்டாசு', w / 2, h * 0.86); });
   const cr = box(0.36, 0.12, 0.24, [MAT.clay(), MAT.clay(), new THREE.MeshStandardMaterial({ map: crackerTex }), MAT.clay(), MAT.clay(), MAT.clay()], 1.7, 0.06, 0.15); scene.add(cr);
 
   // ---- light
   scene.add(new THREE.HemisphereLight('#4a4f8a', '#3a2214', 0.55));
-  const lampLight = new THREE.PointLight('#ffb35c', 2.0, 7, 1.7); lampLight.position.copy(bigFlames[0]).setY(1.05); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -0.002; scene.add(lampLight);
+  const lampLight = new THREE.PointLight('#ffb35c', 2.0, 7, 1.7); lampLight.position.copy(bigFlames[0]).setY(1.05); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -0.0015; lampLight.shadow.normalBias = 0.02; lampLight.shadow.radius = 6; scene.add(lampLight);
   const shelfLight = new THREE.PointLight('#ffb35c', 0.55, 3, 1.8); shelfLight.position.set(0, 1.0, -1.7); scene.add(shelfLight);
   const floorLight = new THREE.PointLight('#ff9a40', 0.9, 3.5, 1.8); floorLight.position.set(0.1, 0.25, -0.8); scene.add(floorLight);
   const doorLight = new THREE.PointLight('#ff9a40', 0.7, 3, 1.8); doorLight.position.set(W / 2 - 0.3, 0.3, 0.6); scene.add(doorLight);
-  const hangLight = new THREE.PointLight('#ffc070', 0.8, 5, 1.7); hangLight.position.copy(hang.position).setY(2.2); scene.add(hangLight);
+  const hangLight = new THREE.PointLight('#ffc070', 1.1, 5, 1.7); hangLight.castShadow = true; hangLight.shadow.mapSize.set(512, 512); hangLight.shadow.normalBias = 0.02; hangLight.shadow.radius = 5; hangLight.position.copy(hang.position).setY(2.2); scene.add(hangLight);
   const outside = new THREE.PointLight('#ffffff', 0, 9, 1.4); outside.position.set(W / 2 + 2, 2, 0.6); scene.add(outside);
   const flames = new Flames(scene, [...bigFlames, ...shelfFlames, ...hangFlames, ...agalPts], { size: 0.055, glow: 0.22 });
 
@@ -208,16 +232,16 @@ function deepavaliScene(scene, ctx) {
   ctx.target.set(-0.1, 0.9, -1.0);
   ctx.bounds = { r: [0.6, 4.2], y: [0.4, 2.8] };
   ctx.hotspots = [
-    { p: [-0.75, 1.25, -1.7], t: 'Kuthuvilakku', ta: 'குத்துவிளக்கு', x: 'The tall brass standing lamp with five wicks — said to stand for the five elements — is lit at dusk and dawn and at every auspicious moment. Its swan (annam) finial and stacked lathe-turned forms are classic South Indian brasswork.' },
-    { p: [0, 1.62, -2.48], t: 'The puja shelf', ta: 'பூஜை மாடம்', x: 'A niche in the wall holds the family’s pictures and small lamps. The frame shows உ — the “Pillaiyar suli”, a mark many Tamils write at the top of anything new — above ஓம். Fresh jasmine and marigold are strung over it every festival morning.' },
+    { p: [-0.75, 1.25, -1.7], t: 'Kuthuvilakku', ta: 'குத்துவிளக்கு', x: 'The tall brass standing lamp with five wicks, said to stand for the five elements, is lit at dusk and dawn and at every auspicious moment. Its swan (annam) finial and stacked lathe-turned forms are classic South Indian brasswork.' },
+    { p: [0, 1.62, -2.48], t: 'The puja shelf', ta: 'பூஜை மாடம்', x: 'A niche in the wall holds the family’s pictures and small lamps. The frame shows உ, the “Pillaiyar suli”, a mark many Tamils write at the top of anything new, above ஓம். Fresh jasmine and marigold are strung over it every festival morning.' },
     { p: [0.1, 0.05, -0.8], t: 'A kolam with lamps', ta: 'கோலமும் விளக்கும்', x: 'On Deepavali morning the threshold and puja space get a kolam ringed with clay agal vilakku.' },
     { p: [2.4, 0.08, 0.6], t: 'Agal vilakku at the vaasal', ta: 'அகல் விளக்கு', x: 'Clay oil lamps line the granite threshold. In Tamil Nadu the great lamp festival is Karthigai Deepam, but lamps are lit at the door on Deepavali too.' },
-    { p: [0.4, 0.08, 1.4], t: 'Ganga snanam', ta: 'கங்கா ஸ்நானம்', x: 'Before dawn the eldest woman of the house dabs warm sesame oil on everyone’s head; the oil bath that follows is called Ganga snanam — and “Ganga snanam aachaa?” is the greeting for the rest of the day.' },
-    { p: [0.62, 0.08, 1.42], t: 'Deepavali legiyam', ta: 'தீபாவளி லேகியம்', x: 'A dark, ginger-and-spice herbal paste taken in the morning — the household’s answer to everything that comes next.' },
-    { p: [0.55, 0.1, 1.0], t: 'Sweets & savouries', ta: 'பலகாரம்', x: 'Murukku spirals, laddus, mysore pak and athirasam — made days ahead and shared with neighbours, the tradition of exchanging plates of bakshanam.' },
+    { p: [0.4, 0.08, 1.4], t: 'Ganga snanam', ta: 'கங்கா ஸ்நானம்', x: 'Before dawn the eldest woman of the house dabs warm sesame oil on everyone’s head; the oil bath that follows is called Ganga snanam, and “Ganga snanam aachaa?” is the greeting for the rest of the day.' },
+    { p: [0.62, 0.08, 1.42], t: 'Deepavali legiyam', ta: 'தீபாவளி லேகியம்', x: 'A dark, ginger-and-spice herbal paste taken in the morning, the household’s answer to everything that comes next.' },
+    { p: [0.55, 0.1, 1.0], t: 'Sweets & savouries', ta: 'பலகாரம்', x: 'Murukku spirals, laddus, mysore pak and athirasam, made days ahead and shared with neighbours, the tradition of exchanging plates of bakshanam.' },
     { p: [1.15, 0.2, 1.0], t: 'New clothes', ta: 'புத்தாடை', x: 'Silk saris and a gold-bordered veshti are laid out with turmeric and kumkum and blessed before they are worn for the first time.' },
     { p: [1.7, 0.15, 0.15], t: 'Crackers', ta: 'பட்டாசு', x: 'Most Deepavali crackers in India come from Sivakasi, in southern Tamil Nadu. Outside the door, a flower pot (pusvanam) fountains gold sparks.' },
-    { p: [0.6, 2.35, -1.6], t: 'Thooku vilakku', ta: 'தூக்கு விளக்கு', x: 'A hanging brass lamp on chains — another everyday form of the oil lamp.' },
+    { p: [0.6, 2.35, -1.6], t: 'Thooku vilakku', ta: 'தூக்கு விளக்கு', x: 'A hanging brass lamp on chains, another everyday form of the oil lamp.' },
   ];
 }
 
@@ -230,33 +254,43 @@ function pongalScene(scene, ctx) {
     fragmentShader: 'uniform vec3 sun; varying vec3 vD; void main(){ float y = max(vD.y,0.0); vec3 c = mix(vec3(0.98,0.84,0.6), vec3(0.45,0.66,0.88), pow(y,0.6)); float s = max(dot(vD, sun),0.0); c += vec3(1.0,0.85,0.55) * (pow(s,600.0)*3.0 + pow(s,12.0)*0.35); gl_FragColor = vec4(c,1.0);\n#include <colorspace_fragment>\n}' }));
   scene.add(sky);
   // courtyard floor (cow-dung washed earth — a dark, smooth greenish-brown) and surrounding verandah
-  const earth = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: canvasTexture(256, 256, (c, w, h) => { c.fillStyle = '#6b5a3a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { c.fillStyle = `rgba(${40 + Math.random() * 40},${40 + Math.random() * 30},20,0.08)`; c.fillRect(Math.random() * w, Math.random() * h, 4, 4); } }, [10, 10]), roughness: 0.95 }));
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), surface(new THREE.MeshStandardMaterial({ color: '#857257', roughness: 0.95 }), 'earth'));
   earth.rotation.x = -Math.PI / 2; earth.receiveShadow = true; scene.add(earth);
   const S = 7; // courtyard half-size
-  const plinth = MAT.granite(); const teak = MAT.teak(); const tile = MAT.tile(); const wall = new THREE.MeshStandardMaterial({ map: wallTex('#efe6cf'), roughness: 0.95 });
+  const plinth = MAT.granite(); const teak = MAT.teak(); const tile = MAT.tile(); const wall = surface(new THREE.MeshStandardMaterial({ map: wallTex('#e9e7de'), roughness: 0.93 }), 'plaster');
   // three sides of a house around the mutram; the fourth side opens to the cattle shed
   for (const [x, z, w, d, rot] of [[0, -S, 2 * S + 3, 3, 0], [-S, 0, 3, 2 * S, 0], [S, -2, 3, 2 * S - 4, 0]]) {
     scene.add(box(w, 0.45, d, plinth, x, 0.22, z));
     const back = box(rot ? 0.2 : (w === 3 ? 0.2 : w), 3.2, w === 3 ? d : 0.2, wall, x + (w === 3 ? Math.sign(x) * 1.4 : 0), 2.05, z + (w === 3 ? 0 : -1.4)); scene.add(back);
   }
   // verandah pillars & sloping tiled roofs facing into the courtyard
-  const pillar = (x, z) => { scene.add(box(0.3, 0.2, 0.3, plinth, x, 0.55, z)); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.6, 12), teak); p.position.set(x, 1.95, z); p.castShadow = true; scene.add(p); };
+  const pillar = (x, z, r = 0) => { const p = carvedPillar(2.75); p.position.set(x, 0.45, z); p.rotation.y = r; scene.add(p); };
   for (let i = -3; i <= 3; i++) pillar(i * 2.2, -S + 1.3);
-  for (let i = -2; i <= 2; i++) pillar(-S + 1.3, i * 2.4);
-  for (let i = -2; i <= 1; i++) pillar(S - 1.3, i * 2.4 - 1);
-  const roofN = box(2 * S + 3.6, 0.12, 3.6, tile, 0, 3.55, -S); roofN.rotation.x = 0.32; scene.add(roofN);
-  const roofW = box(3.6, 0.12, 2 * S, tile, -S, 3.55, 0); roofW.rotation.z = -0.32; scene.add(roofW);
-  const roofE = box(3.6, 0.12, 2 * S - 3, tile, S, 3.55, -2); roofE.rotation.z = 0.32; scene.add(roofE);
+  for (let i = -2; i <= 2; i++) pillar(-S + 1.3, i * 2.4, Math.PI / 2);
+  for (let i = -2; i <= 1; i++) pillar(S - 1.3, i * 2.4 - 1, Math.PI / 2);
+  const roofN = tiledRoof(2 * S + 3.6, 3.9); roofN.position.set(0, 3.66, -S); roofN.rotation.x = 0.32; scene.add(roofN);
+  const roofW = tiledRoof(2 * S, 3.9); roofW.position.set(-S, 3.64, 0); roofW.rotation.set(0.32, Math.PI / 2, 0, 'YXZ'); scene.add(roofW);
+  const roofE = tiledRoof(2 * S - 3, 3.9); roofE.position.set(S, 3.64, -2); roofE.rotation.set(0.32, -Math.PI / 2, 0, 'YXZ'); scene.add(roofE);
   // doorway with a mango-leaf thoranam on the north wall
-  scene.add(box(1.4, 2.4, 0.15, MAT.teakDark(), 0, 1.65, -S - 1.32));
+  const dr = panelDoor(1.4, 2.25); dr.position.set(0, 0.45, -S - 1.28); scene.add(dr);
+  // wall plates over the pillars, windows, and a kerb of dressed stone with a drain round the open yard
+  const lin = (w, d, x, z) => scene.add(box(w, 0.2, d, teak, x, 3.28, z)); lin(2 * S + 1, 0.2, 0, -S + 1.3); lin(0.2, 2 * S, -S + 1.3, 0); lin(0.2, 2 * S - 4, S - 1.3, -2);
+  for (const x of [-5.4, -2.9, 2.9, 5.4]) { const w = windowBars(1.05, 1.2); w.position.set(x, 2.0, -S - 1.29); scene.add(w); } for (const z of [-3.4, 0.4, 4.2]) { const w = windowBars(1.05, 1.2); w.position.set(-S - 1.29, 2.0, z); w.rotation.y = Math.PI / 2; scene.add(w); } for (const z of [-4.2, 0]) { const w = windowBars(1.05, 1.2); w.position.set(S + 1.29, 2.0, z); w.rotation.y = -Math.PI / 2; scene.add(w); }
+  for (let i = -5; i <= 5; i++) { scene.add(box(0.97, 0.09, 0.62, plinth, i * 1.0, 0.045, -S + 1.85)); scene.add(box(0.62, 0.09, 0.97, plinth, -S + 1.85, 0.045, i * 1.0)); if (i < 3) scene.add(box(0.62, 0.09, 0.97, plinth, S - 1.85, 0.045, i * 1.0 - 0.5)); }
+  // the things that live in a courtyard
+  const add = (o, x, y, z, r = 0, k = 1) => { o.position.set(x, y, z); o.rotation.y = r; o.scale.multiplyScalar(k); scene.add(o); return o; };
+  add(tulasi(), -3.4, 0, 1.6, 0.1); add(kattil(), 5.0, 0.45, -5.2, 0.2); add(aattukkal(), -5.2, 0.45, -2.2); add(vessel(0.24, MAT.brass()), -4.95, 0.45, -5.3); add(vessel(0.19, MAT.copper()), -4.5, 0.45, -5.6); add(vessel(0.3), 3.1, 0, -4.6); add(vessel(0.24), 3.65, 0, -4.75); add(vessel(0.2), 3.35, 0, -4.15); add(vessel(0.21), 3.1, 0.47, -4.6);
+  for (const [x, z, k] of [[-4.6, -4.4, 1.2], [4.6, -3.2, 1.1], [-4.6, 3.6, 1.3], [4.7, 0.6, 1], [-1.9, -4.75, 0.9], [1.9, -4.75, 0.9]]) add(pottedPlant(k, ['#3f7d36', '#2f6a35', '#5a8a3a'][Math.abs(Math.round(x * 3 + z)) % 3]), x, 0.0, z, x);
+  // a compound wall and the trees behind it, so the yard belongs to a street
+  scene.add(box(9, 2.1, 0.25, wall, -7.4, 1.05, 11), box(9, 2.1, 0.25, wall, 9.5, 1.05, 11)); for (const [x, z, r] of [[-13, 9, 2.6], [14, 7, 2.9], [-14, -4, 3.2], [15, -6, 2.7], [0, 17, 3]]) { const t = bush(r, 1500, 0.42, '#3f7034'); t.position.set(x, 4 + r * 0.4, z); scene.add(t); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 4.4, 14), MAT.granite()); tr.position.set(x, 2.1, z); scene.add(tr); }
   const tho = thoranam(1.7); tho.position.set(0, 2.95, -S - 1.2); scene.add(tho);
 
   // ---- the Pongal hearth at the centre
   const center = new THREE.Vector3(0, 0, -1);
   const kt = kolamTexture('pongal-pot', {});
   const kd = decal(kt, 3.4); kd.position.set(center.x, 0.004, center.z + 0.2); scene.add(kd);
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), MAT.granite()); st.position.set(center.x + Math.cos(a) * 0.28, 0.12, center.z + Math.sin(a) * 0.28); st.castShadow = true; scene.add(st); }
-  for (let k = 0; k < 6; k++) { const wood = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.8, 8), new THREE.MeshStandardMaterial({ color: '#5a3f2a', roughness: 1 })); wood.rotation.z = Math.PI / 2; wood.rotation.y = (k / 6) * Math.PI * 2; wood.position.set(center.x + Math.cos((k / 6) * 6.28) * 0.35, 0.05, center.z + Math.sin((k / 6) * 6.28) * 0.35); scene.add(wood); }
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5; const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 3), MAT.granite()); st.position.set(center.x + Math.cos(a) * 0.28, 0.12, center.z + Math.sin(a) * 0.28); st.castShadow = true; scene.add(st); }
+  for (let k = 0; k < 6; k++) { const wood = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.8, 8), surface(new THREE.MeshStandardMaterial({ color: '#5a3f2a', roughness: 1 }), 'wood')); wood.rotation.z = Math.PI / 2; wood.rotation.y = (k / 6) * Math.PI * 2; wood.position.set(center.x + Math.cos((k / 6) * 6.28) * 0.35, 0.05, center.z + Math.sin((k / 6) * 6.28) * 0.35); scene.add(wood); }
   // the new clay pot, decorated with kolam lines, tied with a turmeric plant
   const potTex = canvasTexture(512, 256, (c, w, h) => { c.fillStyle = '#b05a32'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f6efe0'; c.lineWidth = 6; for (let x = 0; x < w; x += 64) { c.beginPath(); c.arc(x + 32, h * 0.55, 22, 0, Math.PI * 2); c.stroke(); c.fillStyle = '#f6efe0'; c.beginPath(); c.arc(x + 32, h * 0.55, 5, 0, Math.PI * 2); c.fill(); } c.fillStyle = '#e7b52a'; c.fillRect(0, h * 0.2, w, 10); c.fillStyle = '#c8102e'; for (let x = 16; x < w; x += 32) { c.beginPath(); c.arc(x, h * 0.32, 7, 0, Math.PI * 2); c.fill(); } });
   const potProf = [[0, 0], [0.12, 0.01], [0.24, 0.08], [0.3, 0.2], [0.29, 0.34], [0.22, 0.45], [0.16, 0.5], [0.17, 0.53], [0.2, 0.55]];
@@ -276,7 +310,7 @@ function pongalScene(scene, ctx) {
   // ---- the cattle shed (maattu kottagai) to the south, open side
   const shed = new THREE.Group(); shed.position.set(1.5, 0, 6.2);
   for (const [x, z] of [[-3, -1.6], [3, -1.6], [-3, 1.6], [3, 1.6], [0, -1.6], [0, 1.6]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.6, 8), MAT.teak()); p.position.set(x, 1.3, z); p.castShadow = true; shed.add(p); }
-  const thatch = new THREE.Mesh(new THREE.BoxGeometry(7, 0.18, 4.2), new THREE.MeshStandardMaterial({ map: canvasTexture(128, 128, (c, w, h) => { c.fillStyle = '#a88a4a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { c.strokeStyle = `rgba(80,60,20,${0.2 + Math.random() * 0.3})`; c.beginPath(); const x = Math.random() * w; c.moveTo(x, Math.random() * h); c.lineTo(x + 2, Math.random() * h); c.stroke(); } }, [4, 2]), roughness: 1 }));
+  const thatch = new THREE.Mesh(new THREE.BoxGeometry(7, 0.18, 4.2), surface(new THREE.MeshStandardMaterial({ color: '#b99a5b', roughness: 1 }), 'thatch'));
   thatch.position.y = 2.75; thatch.rotation.x = 0.12; thatch.castShadow = true; shed.add(thatch);
   shed.add(box(6.2, 0.35, 0.5, MAT.granite(), 0, 0.18, 1.3)); // stone water/fodder trough
   const water = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.3), new THREE.MeshStandardMaterial({ color: '#5d7a7a', roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.set(0, 0.34, 1.3); shed.add(water);
@@ -289,14 +323,13 @@ function pongalScene(scene, ctx) {
   const hay2 = haystack(); hay2.scale.setScalar(0.7); hay2.position.set(9.2, 0, 5.4); scene.add(hay2);
   // coconut palms beyond the walls
   for (const [x, z, s] of [[-11, -9, 1], [10, -10, 0.9], [-12, 8, 1.1], [12, 2, 0.95]]) {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 9 * s, 8), new THREE.MeshStandardMaterial({ color: '#7a6450' })); trunk.position.set(x, 4.5 * s, z); trunk.rotation.z = 0.06; scene.add(trunk);
-    for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4, 4, 1, true), MAT.leaf()); f.geometry.translate(0, 2, 0); f.position.set(x, 9 * s, z); f.rotation.set(1.1, (k / 9) * Math.PI * 2, 0); f.scale.set(1, 1, 0.25); scene.add(f); }
+    const pm = palm(9 * s); pm.position.set(x, 0, z); pm.rotation.y = x; scene.add(pm);
   }
 
   // ---- light: low golden sun from the east
   scene.add(new THREE.HemisphereLight('#cfe2ff', '#7a5a3a', 0.9));
   const sun = new THREE.DirectionalLight('#ffd9a0', 3.2); sun.position.set(14, 8, -12); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   scene.add(sun);
   const fireLight = new THREE.PointLight('#ff8a30', 3, 4, 1.8); fireLight.position.set(center.x, 0.2, center.z); scene.add(fireLight);
   const fire = new Particles(scene, { count: 300, color: [2.0, 0.9, 0.3], size: 0.07 });
@@ -325,16 +358,16 @@ function pongalScene(scene, ctx) {
     { id: 'bhogi', ta: 'போகி', en: 'Bhogi', cam: [[-4, 3, -3], [-1, 1.4, -6]], text: 'Last day of Margazhi. The house is cleaned and old things set aside; at dawn many families once lit a bonfire. Today Chennai asks for a smoke-free Bhogi.' },
     { id: 'thai', ta: 'தைப் பொங்கல்', en: 'Thai Pongal', cam: [[2.4, 1.8, 1.8], [0, 0.7, -1]], text: 'New rice, milk and jaggery boil in a new pot tied with turmeric. When it spills over, everyone shouts “Pongalo Pongal!”, and the first portion is offered to the Sun.' },
     { id: 'mattu', ta: 'மாட்டுப் பொங்கல்', en: 'Mattu Pongal', cam: [[5.5, 2.2, 1.5], [1.2, 1, 6]], text: 'The cattle that work the fields are bathed, their horns painted and capped, garlanded with bells and marigolds, and fed pongal. These are Kangayam cattle, a grey-white breed from western Tamil Nadu.' },
-    { id: 'kaanum', ta: 'காணும் பொங்கல்', en: 'Kaanum Pongal', cam: [[-5, 2.4, 5], [-1.6, 0.6, -5]], text: 'A day of visiting relatives and going out — in Chennai, families crowd the Marina. The banana-leaf meal waits on the verandah.' },
+    { id: 'kaanum', ta: 'காணும் பொங்கல்', en: 'Kaanum Pongal', cam: [[-5, 2.4, 5], [-1.6, 0.6, -5]], text: 'A day of visiting relatives and going out, in Chennai, families crowd the Marina. The banana-leaf meal waits on the verandah.' },
   ];
   ctx.hotspots = [
     { p: [center.x, 1.0, center.z], t: 'The Pongal pot', ta: 'பொங்கல் பானை', x: 'A new clay pot, painted with kolam lines and kumkum dots, its neck tied with a fresh turmeric plant. The overflow is the point: abundance spilling over for the year ahead.' },
-    { p: [center.x + 0.3, 0.2, center.z + 0.25], t: 'Three-stone hearth', ta: 'அடுப்பு', x: 'The pot sits on three stones over a wood fire, in the open courtyard so the Sun can “see” it — Pongal is a thanksgiving to Surya.' },
-    { p: [center.x - 0.9, 0.05, center.z + 1.4], t: 'Pongal kolam', ta: 'பொங்கல் கோலம்', x: 'Pongal kolams are drawn in colour — pots, sugarcane and the rising sun.' },
-    { p: [-1.0, 2.0, -S - 1.1], t: 'Sugarcane & thoranam', ta: 'கரும்பு · தோரணம்', x: 'Sugarcane stalks frame the doorway, and a string of mango leaves and marigolds (thoranam) hangs above it.' },
+    { p: [center.x + 0.3, 0.2, center.z + 0.25], t: 'Three-stone hearth', ta: 'அடுப்பு', x: 'The pot sits on three stones over a wood fire, in the open courtyard so the Sun can “see” it, Pongal is a thanksgiving to Surya.' },
+    { p: [center.x - 0.9, 0.05, center.z + 1.4], t: 'Pongal kolam', ta: 'பொங்கல் கோலம்', x: 'Pongal kolams are drawn in colour, pots, sugarcane and the rising sun.' },
+    { p: [-1.0, 2.0, -S - 1.1], t: 'Sugarcane & thoranam', ta: 'கரும்பு, தோரணம்', x: 'Sugarcane stalks frame the doorway, and a string of mango leaves and marigolds (thoranam) hangs above it.' },
     { p: [-1.6, 0.7, -S + 1.9], t: 'Banana-leaf feast', ta: 'வாழை இலை', x: 'Sakkarai pongal (sweet, with jaggery, ghee and cashews), ven pongal and vadai served on a banana leaf.' },
-    { p: [0.0, 2.0, 6.2], t: 'Mattu Pongal', ta: 'மாட்டுப் பொங்கல்', x: 'In the shed, the family’s cattle wear painted horns with brass caps, bells on red cords and marigold garlands — the next day of the festival is theirs.' },
-    { p: [7.5, 2.6, 7.5], t: 'Haystack', ta: 'வைக்கோல் போர்', x: 'Straw from the harvest — the reason for the season — stacked for the cattle.' },
+    { p: [0.0, 2.0, 6.2], t: 'Mattu Pongal', ta: 'மாட்டுப் பொங்கல்', x: 'In the shed, the family’s cattle wear painted horns with brass caps, bells on red cords and marigold garlands, the next day of the festival is theirs.' },
+    { p: [7.5, 2.6, 7.5], t: 'Haystack', ta: 'வைக்கோல் போர்', x: 'Straw from the harvest, the reason for the season, stacked for the cattle.' },
   ];
 }
 
@@ -343,19 +376,23 @@ function kolamScene(scene, ctx) {
   scene.fog = new THREE.Fog('#e9d9c2', 10, 40);
   scene.add(new THREE.HemisphereLight('#dfe9ff', '#7a5a3a', 0.9));
   const sun = new THREE.DirectionalLight('#ffd2a0', 2.8); sun.position.set(8, 4, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: canvasTexture(256, 256, (c, w, h) => { c.fillStyle = '#7b6f62'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { c.fillStyle = `rgba(30,25,20,${Math.random() * 0.1})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, [8, 8]), roughness: 1 }));
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), surface(new THREE.MeshStandardMaterial({ color: '#8b8175', roughness: 0.95 }), 'earth'));
   street.rotation.x = -Math.PI / 2; street.receiveShadow = true; scene.add(street);
   // the threshold, washed dark with water (and traditionally cow-dung) before the kolam
-  const wash = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), new THREE.MeshStandardMaterial({ color: '#4a3f33', roughness: 0.55 })); wash.rotation.x = -Math.PI / 2; wash.position.set(0, 0.002, 2.5); wash.scale.set(1.3, 1, 1); wash.receiveShadow = true; scene.add(wash);
-  const wall = new THREE.MeshStandardMaterial({ map: wallTex('#f1dfb8'), roughness: 0.95 });
+  const wash = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), surface(new THREE.MeshStandardMaterial({ color: '#4d4237', roughness: 0.42, transparent: true, opacity: 0.86 }), 'earth')); wash.rotation.x = -Math.PI / 2; wash.position.set(0, 0.002, 2.5); wash.scale.set(1.3, 1, 1); wash.receiveShadow = true; scene.add(wash);
+  const wall = surface(new THREE.MeshStandardMaterial({ map: wallTex('#c9d8d6'), roughness: 0.93 }), 'plaster');
   scene.add(box(9, 0.75, 4, MAT.granite(), 0, 0.37, -1.2));                     // plinth
   scene.add(box(9, 4.2, 0.3, wall, 0, 2.85, -3.0));                              // house front wall
   for (const s of [-1, 1]) scene.add(box(2.6, 0.55, 1.8, MAT.lime('#d8ccb2'), s * 2.9, 1.02, -0.9)); // thinnai platforms
-  for (const x of [-4.2, -1.6, 1.6, 4.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 3.0, 12), MAT.teak()); p.position.set(x, 2.25, 0.6); p.castShadow = true; scene.add(p); }
-  const roof = box(9.6, 0.14, 4.2, MAT.tile(), 0, 3.95, -0.9); roof.rotation.x = 0.28; scene.add(roof);
+  for (const x of [-4.2, -1.6, 1.6, 4.2]) { const p = carvedPillar(2.85); p.position.set(x, 0.75, 0.6); scene.add(p); } scene.add(box(9.2, 0.2, 0.2, MAT.teak(), 0, 3.7, 0.6));
+  const roof = tiledRoof(9.8, 4.6); roof.position.set(0, 4.22, -0.75); roof.rotation.x = 0.28; scene.add(roof);
   // studded teak door
-  const door = box(1.5, 2.6, 0.12, MAT.teakDark(), 0, 2.05, -2.82); scene.add(door);
-  for (let k = 0; k < 24; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), MAT.brass()); s.position.set(-0.6 + (k % 4) * 0.4, 1.0 + Math.floor(k / 4) * 0.4, -2.74); scene.add(s); }
+  const door = panelDoor(1.4, 2.3); door.position.set(0, 0.75, -2.84); scene.add(door);
+  for (const x of [-2.9, 2.9]) { const w = windowBars(1.15, 1.25); w.position.set(x, 2.45, -2.84); scene.add(w); }
+  const put = (o, x, y, z, r = 0) => { o.position.set(x, y, z); o.rotation.y = r; scene.add(o); }; put(tulasi(), -3.7, 0, 3.4, 0.2); put(pottedPlant(1.1), 3.5, 0, 1.35); put(pottedPlant(0.85, '#5a8a3a'), 4.1, 0, 1.6, 2); put(vessel(0.2, MAT.copper()), 2.05, 0, 1.75); put(vessel(0.24), -4.2, 0.75, -2.2);
+  // the houses on either side and across, in the colours of the street
+  for (const [x, c, h] of [[-10.2, '#b9cfd6', 5.4], [10.2, '#d8d3c4', 6.2]]) { scene.add(box(10.6, h, 5, MAT.lime(c), x, h / 2, -2.6)); for (const dx of [-3, 0, 3]) { const w = windowBars(1.1, 1.3); w.position.set(x + dx, 2.2, -0.09); scene.add(w); } scene.add(box(10.9, 0.16, 5.4, MAT.granite(), x, h, -2.6)); }
+  for (const [x, z, h] of [[-8.6, -8, 9], [7.4, -9, 10.5]]) put(palm(h), x, 0, z, x); for (const [x, c, h] of [[-9, '#d5c0c4', 6], [2, '#c3d1c2', 7.5], [13, '#d8d8d0', 5.6]]) scene.add(box(10.6, h, 6, MAT.lime(c), x, h / 2, 16));
   const tho = thoranam(1.8); tho.position.set(0, 3.45, -2.78); scene.add(tho);
   for (const s of [-1, 1]) { const steps = box(2.2, 0.25, 0.5, MAT.granite(), 0, 0.12 + 0, 1.05 + 0); if (s > 0) scene.add(steps); }
   // things of the morning: brass water pot (kodam), the rice-flour tin, a broom
@@ -378,10 +415,10 @@ function kolamScene(scene, ctx) {
   ctx.target.set(0, 0.6, 1.2);
   ctx.bounds = { r: [1.5, 11], y: [0.5, 6] };
   ctx.hotspots = [
-    { p: [0, 0.1, 2.5], t: 'The morning kolam', ta: 'காலைக் கோலம்', x: 'Dots first — 1, 3, 5, 3, 1 — then one unbroken line looping around every dot. Watch it being drawn on the wet threshold.' },
-    { p: [-1.5, 0.25, 2.2], t: 'Rice flour', ta: 'அரிசி மாவு', x: 'Kolam powder is often rice flour, so the drawing doubles as food for ants and birds — a daily act of charity.' },
+    { p: [0, 0.1, 2.5], t: 'The morning kolam', ta: 'காலைக் கோலம்', x: 'Dots first, 1, 3, 5, 3, 1, then one unbroken line looping around every dot. Watch it being drawn on the wet threshold.' },
+    { p: [-1.5, 0.25, 2.2], t: 'Rice flour', ta: 'அரிசி மாவு', x: 'Kolam powder is often rice flour, so the drawing doubles as food for ants and birds, a daily act of charity.' },
     { p: [1.6, 0.6, 2.0], t: 'Water for the threshold', ta: 'குடம்', x: 'The vaasal is swept and sprinkled with water (traditionally mixed with cow dung, an antiseptic) to settle the dust before drawing.' },
-    { p: [-2.9, 1.4, -0.9], t: 'Thinnai', ta: 'திண்ணை', x: 'Raised platforms either side of the door where neighbours sit, travellers rest and grandparents watch the street — the front porch of the Tamil house.' },
+    { p: [-2.9, 1.4, -0.9], t: 'Thinnai', ta: 'திண்ணை', x: 'Raised platforms either side of the door where neighbours sit, travellers rest and grandparents watch the street, the front porch of the Tamil house.' },
     { p: [0, 3.4, -2.7], t: 'Thoranam', ta: 'தோரணம்', x: 'Mango leaves and marigolds over the door welcome guests and good fortune.' },
   ];
 }
@@ -394,13 +431,13 @@ function templeScene(scene, ctx) {
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'varying vec3 vD; void main(){ float y = max(vD.y,0.0); vec3 c = mix(vec3(0.98,0.66,0.42), vec3(0.28,0.33,0.58), pow(y,0.55)); gl_FragColor = vec4(c,1.0);\n#include <colorspace_fragment>\n}' }));
   scene.add(sky);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: '#8a7f70', roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), surface(new THREE.MeshStandardMaterial({ color: '#8a7f70', roughness: 0.95 }), 'earth'));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const t = templeComplex({ W, D });
   scene.add(t);
   // the street outside and the houses across it, for context
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(220, 9), new THREE.MeshStandardMaterial({ color: '#4d4a46', roughness: 0.9 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, D / 2 + 12); scene.add(road);
-  for (let i = -6; i <= 6; i++) { const h = 7 + ((i * 7919) % 5) * 1.6; const b = box(9.5, h, 10, MAT.lime(['#efe6cf', '#e8c9b8', '#cfd6cf', '#f1e3c0'][(i + 12) % 4]), i * 10.5, h / 2, D / 2 + 23); scene.add(b); }
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(220, 9), surface(new THREE.MeshStandardMaterial({ color: '#55534f', roughness: 0.9 }), 'stone', { depth: 2 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, D / 2 + 12); scene.add(road);
+  for (let i = -6; i <= 6; i++) { const h = 7 + ((i * 7919) % 5) * 1.6; const b = box(9.5, h, 10, MAT.lime(['#e9e7de', '#e8c9b8', '#cfd6cf', '#f1e3c0'][(i + 12) % 4]), i * 10.5, h / 2, D / 2 + 23); scene.add(b); }
   // a kolam at the gate and lamps lit on the deepasthambam
   const kd = decal(kolamTexture('margazhi-9', { line: '#fbf8f0', width: 6 }), 6); kd.position.set(0, 0.07, D / 2 + 5.5); scene.add(kd);
   const flames = new Flames(scene, t.userData.lights, { size: 0.1, glow: 0.42 });
@@ -414,23 +451,23 @@ function templeScene(scene, ctx) {
   ctx.target.set(-1, 5.5, -6);
   ctx.bounds = { r: [3, 70], y: [1.2, 60] };
   ctx.hotspots = [
-    { p: [0, 30, D / 2], t: 'Rajagopuram', ta: 'இராஜகோபுரம்', x: 'The gateway tower. A granite base holds the entrance; above it, brick-and-stucco tiers (talas), each ending in a cornice and a parapet of miniature shrines — square domed kutas at the corners, barrel-vaulted salas at the centres. The crown is a barrel vault topped with gilded kalasams. In the old Tamil saying, seeing the gopuram is itself a blessing: “கோபுர தரிசனம் கோடி புண்ணியம்”.' },
-    { p: [W / 2 - 0.5, 4, 6], t: 'Prakaram & kaavi stripes', ta: 'பிரகாரம்', x: 'The enclosure wall is painted in vertical stripes of red ochre (kaavi) and white — the colours that mark a temple from far down a street. Devotees walk clockwise around the prakaram.' },
+    { p: [0, 30, D / 2], t: 'Rajagopuram', ta: 'இராஜகோபுரம்', x: 'The gateway tower. A granite base holds the entrance; above it, brick-and-stucco tiers (talas), each ending in a cornice and a parapet of miniature shrines, square domed kutas at the corners, barrel-vaulted salas at the centres. The crown is a barrel vault topped with gilded kalasams. In the old Tamil saying, seeing the gopuram is itself a blessing: “கோபுர தரிசனம் கோடி புண்ணியம்”.' },
+    { p: [W / 2 - 0.5, 4, 6], t: 'Prakaram & kaavi stripes', ta: 'பிரகாரம்', x: 'The enclosure wall is painted in vertical stripes of red ochre (kaavi) and white, the colours that mark a temple from far down a street. Devotees walk clockwise around the prakaram.' },
     { p: [0, 5, D / 2 - 9], t: 'Deepasthambam', ta: 'தீபஸ்தம்பம்', x: 'A stone lamp pillar, its rings of oil lamps lit at dusk and on festival nights such as Karthigai Deepam.' },
     { p: [0, 1.6, D / 2 - 13], t: 'Balipitham', ta: 'பலிபீடம்', x: 'The lotus-shaped offering stone on the axis. Tradition says you leave your ego here before going further in.' },
-    { p: [0, 9, D / 2 - 16.5], t: 'Dhwajastambham', ta: 'கொடிமரம்', x: 'The gilded flagstaff (kodimaram). At the start of a temple festival a flag bearing the deity’s emblem is hoisted on it — for Murugan, the rooster (seval) flag.' },
-    { p: [0, 2.6, D / 2 - 20], t: 'Mayil — the peacock', ta: 'மயில்', x: 'Every deity has a vahana (mount) that faces the sanctum. Murugan’s is the peacock; Shiva’s would be the bull Nandi.' },
+    { p: [0, 9, D / 2 - 16.5], t: 'Dhwajastambham', ta: 'கொடிமரம்', x: 'The gilded flagstaff (kodimaram). At the start of a temple festival a flag bearing the deity’s emblem is hoisted on it, for Murugan, the rooster (seval) flag.' },
+    { p: [0, 2.6, D / 2 - 20], t: 'Mayil, the peacock', ta: 'மயில்', x: 'Every deity has a vahana (mount) that faces the sanctum. Murugan’s is the peacock; Shiva’s would be the bull Nandi.' },
     { p: [0, 3, -D / 2 + 20], t: 'Mandapam', ta: 'மண்டபம்', x: 'A pillared hall before the sanctum, where devotees gather, music is played and festival rituals take place. Its pillars carry corbel brackets (potikai) under a stone roof.' },
-    { p: [0, 12, -D / 2 + 9.5], t: 'Vimanam & sanctum', ta: 'விமானம் · கருவறை', x: 'The tower over the sanctum (karuvarai), often gold-plated. Inside, lit only by oil lamps, is the deity; we have deliberately not depicted it.' },
-    { p: [-W / 2 + 10, 2.4, D / 2 + 4], t: 'Archana stalls', ta: 'அர்ச்சனைக் கடைகள்', x: 'At every temple gate: flowers, garlands, coconuts, bananas and camphor for the archana offering — and a stand where you leave your footwear.' },
+    { p: [0, 12, -D / 2 + 9.5], t: 'Vimanam & sanctum', ta: 'விமானம், கருவறை', x: 'The tower over the sanctum (karuvarai), often gold-plated. Inside, lit only by oil lamps, is the deity; we have deliberately not depicted it.' },
+    { p: [-W / 2 + 10, 2.4, D / 2 + 4], t: 'Archana stalls', ta: 'அர்ச்சனைக் கடைகள்', x: 'At every temple gate: flowers, garlands, coconuts, bananas and camphor for the archana offering, and a stand where you leave your footwear.' },
   ];
 }
 
 const SCENES = {
-  temple: { build: templeScene, title: 'Kandha Kottam at dusk', ta: 'அந்தியில் கந்த கோட்டம்', sub: 'A Dravidian temple complex, Park Town · stylised reconstruction', bloom: 0.45, exposure: 1.0, badge: 'Stylised reconstruction · not a survey' },
-  deepavali: { build: deepavaliScene, title: 'Deepavali before dawn', ta: 'தீபாவளி அதிகாலை', sub: 'Inside an illustrative George Town home · 4:30 am', bloom: 0.5, exposure: 1.0 },
-  pongal: { build: pongalScene, title: 'The courtyard on Thai Pongal', ta: 'முற்றத்தில் பொங்கல்', sub: 'Inside an illustrative Chintadripet home · sunrise', bloom: 0.35, exposure: 1.0 },
-  kolam: { build: kolamScene, title: 'A morning at the vaasal', ta: 'வாசல் கோலம்', sub: 'The front verandah of an illustrative Chintadripet home · sunrise', bloom: 0.2, exposure: 1.0 },
+  temple: { build: templeScene, title: 'Kandha Kottam at dusk', ta: 'அந்தியில் கந்த கோட்டம்', sub: 'A Dravidian temple complex, Park Town, stylised reconstruction', env: 0.75, bloom: 0.45, exposure: 1.0, badge: 'Stylised reconstruction, not a survey' },
+  deepavali: { build: deepavaliScene, title: 'Deepavali before dawn', ta: 'தீபாவளி அதிகாலை', sub: 'Inside an illustrative George Town home, 4:30 am', env: 1.3, bloom: 0.5, exposure: 1.0 },
+  pongal: { build: pongalScene, title: 'The courtyard on Thai Pongal', ta: 'முற்றத்தில் பொங்கல்', sub: 'Inside an illustrative Chintadripet home, sunrise', env: 0.7, bloom: 0.28, exposure: 1.0 },
+  kolam: { build: kolamScene, title: 'A morning at the vaasal', ta: 'வாசல் கோலம்', sub: 'The front verandah of an illustrative Chintadripet home, sunrise', env: 0.7, bloom: 0.18, exposure: 1.0 },
 };
 
 export class InteriorViewer {
@@ -456,7 +493,7 @@ export class InteriorViewer {
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = kind === 'deepavali' ? 0.12 : kind === 'temple' ? 0.35 : 0.5;
     const camera = (this.camera = new THREE.PerspectiveCamera(48, host.clientWidth / host.clientHeight, 0.05, 200));
-    const ctx = { camera, target: new THREE.Vector3(), boom: () => this.sound?.boom(400, 0.35), bell: () => this.sound?.on && this.sound.bell(0.25, 600 + Math.random() * 60), onBoil: () => this.toast('Pongalo Pongal! — the pot has boiled over.') };
+    const ctx = { camera, target: new THREE.Vector3(), boom: () => this.sound?.boom(400, 0.35), bell: () => this.sound?.on && this.sound.bell(0.25, 600 + Math.random() * 60), onBoil: () => this.toast('Pongalo Pongal!, the pot has boiled over.') };
     def.build(scene, ctx);
     this.ctx = ctx;
     const controls = (this.controls = new OrbitControls(camera, r.domElement));
@@ -465,13 +502,20 @@ export class InteriorViewer {
     controls.maxPolarAngle = 1.52; controls.rotateSpeed = 0.6; controls.panSpeed = 0.6;
     controls.autoRotate = !state.reduceMotion; controls.autoRotateSpeed = 0.35;
     controls.addEventListener('start', () => (controls.autoRotate = false));
-    this.composer = new EffectComposer(r);
+    // image-based light from the room itself: every wall picks up the colour of what it faces
+    scene.traverse((o) => { if (o.isMesh) setGrain(o); });
+    const hidden = []; scene.traverse((o) => { if (o.isPoints || o.isReflector || (o.isMesh && !o.material.depthWrite && o.material.transparent)) { if (o.visible) { hidden.push(o); o.visible = false; } } });
+    const eye = kind === 'temple' ? [2, 3, 8] : kind === 'deepavali' ? [0.3, 1.3, 0] : [0, 1.6, 1.5]; scene.position.set(-eye[0], -eye[1], -eye[2]); scene.updateMatrixWorld(true); const room = pm.fromScene(scene, 0.02, 0.05, 300); scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); hidden.forEach((o) => (o.visible = true)); scene.environment = room.texture; scene.environmentIntensity = def.env; pm.dispose();
+    const small = host.clientWidth < 860, rt = new THREE.WebGLRenderTarget(host.clientWidth, host.clientHeight, { type: THREE.HalfFloatType, samples: small ? 2 : 4 });
+    this.composer = new EffectComposer(r, rt); this.composer.setPixelRatio(small ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2));
     this.composer.addPass(new RenderPass(scene, camera));
+    if (!small) { const ao = new GTAOPass(scene, camera, host.clientWidth, host.clientHeight); ao.updateGtaoMaterial({ radius: kind === 'temple' ? 1.1 : 0.38, distanceExponent: 1.4, thickness: 0.6, scale: 1.25, samples: 12 }); ao.blendIntensity = 0.95;
+      const over = ao.overrideVisibility.bind(ao); ao.overrideVisibility = () => { over(); scene.traverse((o) => { if (o.isSprite || o.isReflector || (o.isMesh && o.material.transparent)) { if (!ao._visibilityCache.has(o)) ao._visibilityCache.set(o, o.visible); o.visible = false; } }); }; this.composer.addPass(ao); }
     this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(host.clientWidth, host.clientHeight), def.bloom, 0.5, 0.9));
     this.composer.addPass(new OutputPass());
 
     // header & hotspots
-    $('#interior-title').innerHTML = `<span class="ta">${def.ta}</span><h2>${escapeHtml(def.title)}</h2><small>${escapeHtml(def.sub)}</small><span class="badge illustrative">${escapeHtml(def.badge || 'Illustrative home · not a real family')}</span>`;
+    $('#interior-title').innerHTML = `<span class="ta">${def.ta}</span><h2>${escapeHtml(def.title)}</h2><small>${escapeHtml(def.sub)}</small><span class="badge">${escapeHtml(def.badge || 'Illustrative home, not a real family')}</span>`;
     const hs = $('#interior-hotspots'); hs.innerHTML = '';
     this.spots = (ctx.hotspots || []).map((h, i) => {
       const b = document.createElement('button'); b.className = 'ihs'; b.innerHTML = `<span>${i + 1}</span>`; b.setAttribute('aria-label', h.t);
@@ -531,7 +575,7 @@ export class InteriorViewer {
     window.removeEventListener('keydown', this.keyH);
     this.controls.dispose();
     this.scene.traverse((o) => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); }); });
-    this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
+    this.scene.environment?.dispose?.(); this.composer.passes.forEach((q) => q.dispose?.()); this.composer.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
     this.renderer = null;
     if (!silent) { this.el.hidden = true; document.body.classList.remove('in-interior'); }
   }

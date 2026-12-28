@@ -1,36 +1,38 @@
-# Namma Chennai · நம்ம சென்னை
+# Namma Chennai (நம்ம சென்னை)
 
-> A living 3D miniature of central Chennai, India, that runs in the browser. It is built from real OpenStreetMap data and covers about two kilometres around Chennai Central: Park Town, George Town, Periamet and Chintadripet. Visitors can switch the city between an ordinary day, a Margazhi dawn, Thai Pongal and a Deepavali night, walk into a Dravidian temple and festival homes, draw kolams, and share memories through Cloudinary.
+> A 3D map of Chennai, India, that runs in the browser. It covers the city from the harbour and George Town, down the Marina to Mylapore, and out to Chennai International Airport, built from OpenStreetMap. Visitors can fly over it, read the history of its landmarks, switch between an ordinary day, the monsoon, Margazhi, Pongal and Deepavali, walk into a temple and three homes, draw kolams, and share memories through Cloudinary.
 
-Namma Chennai is a free, interactive cultural map made for a Cloudinary hackathon on culture. It is a single-page web app: Three.js for 3D, Cloudinary for all media, no backend. English and Tamil throughout.
+Namma Chennai is a free, interactive cultural map. It placed third in Cloudinary's November Mini-Hack 2026, "Celebrate Where You're From", and was rebuilt afterwards. It is a single-page web app: three.js for 3D, Cloudinary for media, no backend. English and Tamil throughout.
 
-Build story (why it was made, how, and what Cloudinary does in it): https://chennai-diorama.pages.dev/blog/
+Build story: https://chennai-diorama.pages.dev/blog/
 
 Things to know when describing it:
 
-- Street layout, building footprints, railways, the Cooum river, metro tunnels and many shop and building names are real (OpenStreetMap, November 2026).
-- Landmarks (Chennai Central, Ripon Building, Victoria Public Hall, Kandha Kottam temple, Fort St. George) are stylised 3D reconstructions, not measured models.
-- The three family homes are illustrative composites, clearly labelled; they are not real families or addresses.
+- Streets, 220,247 building footprints, railways, rivers, the coast, runways and many shop and building names are real (OpenStreetMap, 2026).
+- Most building heights are estimated. About 199,000 plain low houses fill streets that have no mapped buildings yet.
+- Landmarks are stylised 3D reconstructions, not measured models. Everything is generated in code. No 3D models were downloaded.
+- The family homes are illustrative composites, clearly labelled. They are not real families or addresses.
 - The deity in the temple sanctum is deliberately not shown. Unbuilt metro lines are deliberately left out.
 
 ## Main pages
 
 - [Namma Chennai](https://chennai-diorama.pages.dev/): the 3D city
-- [Kolam Studio](https://chennai-diorama.pages.dev/#studio): draw sikku and pulli kolams, find single-line kolams, export or make a Cloudinary postcard
-- [Chennai Central](https://chennai-diorama.pages.dev/#place=central): history of the 1873 station, then-and-now photographs
+- [Kolam Studio](https://chennai-diorama.pages.dev/#studio): weave a kolam into one unbroken line, export it or make a postcard
+- [Chennai Central](https://chennai-diorama.pages.dev/#place=central): the 1873 station, with old and new photographs
+- [Marina Beach](https://chennai-diorama.pages.dev/#place=marina): the beach and the people on it
+- [Kapaleeshwarar Temple](https://chennai-diorama.pages.dev/#place=kapaleeshwarar): the temple and tank of Mylapore
 - [Kandha Kottam](https://chennai-diorama.pages.dev/#place=kandhakottam): the Murugan temple in Park Town, and how to read a Tamil temple
-- [Fort St. George](https://chennai-diorama.pages.dev/#place=fort): where Madras began in 1639–1644
-- [Pongal home](https://chennai-diorama.pages.dev/#place=home-pongal): the four days of Thai Pongal
+- [Fort St. George](https://chennai-diorama.pages.dev/#place=fort): where Madras began
+- [Chennai Airport](https://chennai-diorama.pages.dev/#place=airport): runways, taxiways and terminals from the map
 
 ## Features
 
-- Festivals: Everyday, Margazhi, Pongal, Deepavali, each with its own decorations, light and sound
-- Time of day (dawn to night) and weather (clear, haze, monsoon rain, thunderstorm)
-- Step inside: Kandha Kottam at dusk, a Deepavali puja room before dawn, a Pongal courtyard with Kangayam cattle, a thinnai doorstep
-- Kolam Studio using the mirror-curve model of sikku kolams
-- Kolam postcards composed entirely by Cloudinary transformations (text overlays in Tamil and English)
-- Visitor memories uploaded to Cloudinary, auto-tagged with AI and sorted by festival
-- A two-minute guided film, bilingual subtitles
+- Everyday, monsoon, Margazhi, Pongal and Deepavali, each with its own light, weather, decorations and sound
+- Time of day from dawn to night, and weather from clear to thunderstorm
+- Step inside a temple at dusk, a Deepavali puja room, a Pongal courtyard and a doorstep at sunrise
+- Kolam Studio, with tracing, playback, PNG and SVG export, and postcards composed by Cloudinary
+- Visitor memories uploaded to Cloudinary and sorted by festival
+- A guided film with Tamil and English subtitles, and tours of the coast and the south of the city
 - Chennai Metro Blue and Green Line tunnels under Central
 
 ## Optional

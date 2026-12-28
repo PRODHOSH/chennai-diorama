@@ -1,45 +1,12 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import gsap from 'gsap';
 import { state } from './state.js';
-import { RainShader } from '../world/weather.js';
-
-/**
- * Tilt-shift "miniature lens": a separable blur whose radius grows with the distance
- * from a horizontal focus band. It is what makes a 2 km slice of Chennai read as a
- * hand-built diorama rather than a map.
- */
-const TiltShift = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uDir: { value: new THREE.Vector2(1, 0) },
-    uRes: { value: new THREE.Vector2(1, 1) },
-    uFocus: { value: 0.52 },
-    uBand: { value: 0.2 },
-    uAmount: { value: 2.2 },
-  },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform vec2 uRes; uniform float uFocus; uniform float uBand; uniform float uAmount;
-    varying vec2 vUv;
-    void main(){
-      float d = max(0.0, abs(vUv.y - uFocus) - uBand);
-      float r = clamp(d * 3.2, 0.0, 1.0) * uAmount;
-      vec4 sum = vec4(0.0); float wsum = 0.0;
-      for (int i = -4; i <= 4; i++) {
-        float fi = float(i);
-        float w = exp(-fi*fi/8.0);
-        sum += texture2D(tDiffuse, vUv + uDir * fi * r / uRes) * w; wsum += w;
-      }
-      gl_FragColor = sum / wsum;
-    }`,
-};
+import { CityPass, LensShader, GradeShader } from './postfx.js';
 
 export class Engine {
   constructor(container) {
@@ -48,32 +15,30 @@ export class Engine {
     this.updaters = new Set();
     this.quality = detectQuality();
 
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: this.quality !== 'low', powerPreference: 'high-performance', logarithmicDepthBuffer: false }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1));
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: this.quality === 'low', powerPreference: 'high-performance', logarithmicDepthBuffer: false }));
+    this.scale = 1; // adaptive resolution, see tune()
+    r.setPixelRatio(this.pixelRatio());
     r.setSize(container.clientWidth, container.clientHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
-    r.shadowMap.enabled = this.quality !== 'low';
+    r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
-    // soft environment reflections so brass, gold and wet roads read as metal, not black
-    const pmrem = new THREE.PMREMGenerator(r);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.22;
-    this.camera = new THREE.PerspectiveCamera(32, container.clientWidth / container.clientHeight, 2, 9000);
+    this.scene.environmentIntensity = 0.5; // the sky itself is baked into the environment map (world/sky.js)
+    this.camera = new THREE.PerspectiveCamera(32, container.clientWidth / container.clientHeight, 2, 30000);
     this.camera.position.set(-520, 820, 1080);
 
     const c = (this.controls = new MapControls(this.camera, r.domElement));
     c.enableDamping = true;
     c.dampingFactor = 0.08;
     c.screenSpacePanning = false;
-    c.minDistance = 45;
-    c.maxDistance = 2600;
+    c.minDistance = 16;
+    c.maxDistance = 6500;
     c.minPolarAngle = 0.12;
-    c.maxPolarAngle = 1.28;
+    c.maxPolarAngle = 1.5;
     c.zoomSpeed = 1.1;
     c.rotateSpeed = 0.55;
     c.target.set(-60, 0, 20);
@@ -88,32 +53,32 @@ export class Engine {
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
     this.sun.castShadow = r.shadowMap.enabled;
-    const sm = this.quality === 'high' ? 4096 : 2048;
+    const sm = { high: 4096, medium: 2048, low: 1024 }[this.quality];
     this.sun.shadow.mapSize.set(sm, sm);
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.6;
+    this.sun.shadow.normalBias = 0.5;
+    this.sun.shadow.radius = 1.6;
     this.sunDir = new THREE.Vector3(-0.55, 0.62, 0.42).normalize();
     this.scene.add(this.sun, this.sun.target);
-    this.ambient = new THREE.AmbientLight(0xffffff, 0.12);
+    this.ambient = new THREE.AmbientLight(0xffffff, 0.0);
     this.scene.add(this.ambient);
 
     // ---- post ----------------------------------------------------------
     this.usePost = this.quality !== 'low';
     if (this.usePost) {
+      const hi = this.quality === 'high';
       const size = r.getDrawingBufferSize(new THREE.Vector2());
-      const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.quality === 'high' ? 4 : 2 });
-      this.composer = new EffectComposer(r, rt);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
+      this.city = new CityPass(this, hi ? { samples: 4, aoTaps: 14, volSteps: 18, ssrSteps: 34 } : { samples: 2, aoTaps: 9, volSteps: 10, ssrSteps: 20 });
+      this.composer.addPass(this.city);
+      this.lens = new ShaderPass(LensShader);
+      this.lens.uniforms.tDepth.value = this.city.depth;
+      this.composer.addPass(this.lens);
       this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.0, 0.55, 0.88);
       this.composer.addPass(this.bloom);
-      this.tiltH = new ShaderPass(TiltShift);
-      this.tiltV = new ShaderPass(TiltShift);
-      this.tiltV.uniforms.uDir.value.set(0, 1);
-      this.composer.addPass(this.tiltH);
-      this.composer.addPass(this.tiltV);
-      this.rainPass = new ShaderPass(RainShader);
+      this.composer.addPass(new OutputPass()); // ACES filmic
+      this.rainPass = new ShaderPass(GradeShader);
       this.composer.addPass(this.rainPass);
-      this.composer.addPass(new OutputPass());
       this.setTiltShift(true);
     }
 
@@ -125,7 +90,7 @@ export class Engine {
   setTiltShift(on) {
     if (!this.usePost) return;
     this.tiltOn = on;
-    this.tiltH.enabled = this.tiltV.enabled = on;
+    this.lens.uniforms.uAmount.value = on ? 1 : 0;
   }
 
   setBloom(strength, threshold = 0.85, radius = 0.55) {
@@ -144,16 +109,39 @@ export class Engine {
     }
   }
 
+  /** device pixels we are willing to shade, by quality tier, times the adaptive scale */
+  pixelRatio() {
+    const w = this.container.clientWidth || innerWidth, h = this.container.clientHeight || innerHeight;
+    const budget = { high: 2.7e6, medium: 1.5e6, low: 1.1e6 }[this.quality];
+    return Math.max(0.6, Math.min(window.devicePixelRatio, Math.sqrt(budget / (w * h))) * this.scale);
+  }
+
+  /** hold the frame rate by trading resolution, a step at a time, never oscillating */
+  tune() {
+    if (this.lockScale || document.hidden) return;
+    const now = performance.now();
+    this._tn ??= { t: now + 4000, n: 0, cool: 0 };
+    const k = this._tn;
+    if (now < k.t) { k.n = 0; k.t0 = now; return; }
+    k.t0 ??= now; k.n++;
+    if (now - k.t0 < 2500) return;
+    const fps = (k.n * 1000) / (now - k.t0);
+    k.n = 0; k.t0 = now;
+    const next = fps < 27 && this.scale > 0.55 ? this.scale - 0.15 : this.scale;
+    if (next !== this.scale) { this.scale = next; this.resize(); k.t = now + 1500; }
+  }
+
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h);
     if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(w, h);
       const s = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-      this.tiltH.uniforms.uRes.value.copy(s);
-      this.tiltV.uniforms.uRes.value.copy(s);
+      this.lens.uniforms.uRes.value.copy(s);
       this.rainPass?.uniforms.uRes.value.copy(s);
     }
   }
@@ -171,10 +159,10 @@ export class Engine {
     const from = { tx: c.target.x, ty: c.target.y, tz: c.target.z, r: sph.radius, phi: sph.phi, theta: sph.theta };
     const to = { tx: tgt.x, ty: tgt.y, tz: tgt.z, r: dist, phi: polar, theta: sph.theta + dAz };
     if (this._fly) this._fly.kill();
-    const d = state.reduceMotion ? 0.001 : duration;
+    const far = Math.hypot(tgt.x - c.target.x, tgt.z - c.target.z), d = state.reduceMotion ? 0.001 : Math.max(duration, duration > 0.1 ? Math.min(6, 1.6 + far / 1700) : 0);
     // lift the camera mid-flight for long hops so the move reads as a "glide" over the city
     const hop = Math.hypot(to.tx - from.tx, to.tz - from.tz);
-    const lift = Math.min(1.0, hop / 900) * 0.6;
+    const lift = Math.min(1.0, hop / 900) * 0.6 * Math.min(1, 1800 / hop);
     const p = { k: 0 };
     return new Promise((resolve) => {
       this._fly = gsap.to(p, {
@@ -217,12 +205,19 @@ export class Engine {
       this.updateShadowFrustum();
       for (const fn of this.updaters) fn(dt, t);
       if (this.composer) {
-        // focus band follows the camera tilt: steeper views need a wider sharp band
-        const polar = this.controls.getPolarAngle();
-        const band = THREE.MathUtils.mapLinear(polar, 0.1, 1.3, 0.42, 0.1);
-        this.tiltH.uniforms.uBand.value = this.tiltV.uniforms.uBand.value = band;
+        const lu = this.lens.uniforms;
+        lu.uNear.value = this.camera.near; lu.uFar.value = this.camera.far;
+        // shutter: 180 degrees, and never on a cut
+        const vp = (this._vp ||= new THREE.Matrix4()), cam = this.camera; cam.updateMatrixWorld(); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+        if (this._pvp) { this._ivp ||= new THREE.Matrix4(); lu.uReproj.value.multiplyMatrices(this._pvp, this._ivp.copy(vp).invert()); lu.uShutter.value = state.reduceMotion || dt < 0.002 ? 0 : 0.55; } else this._pvp = new THREE.Matrix4(); this._pvp.copy(vp);
+        lu.uFocus.value = this.camera.position.distanceTo(this.controls.target);
+        this.rainPass.uniforms.uTime.value = t;
         this.composer.render(dt);
-      } else this.renderer.render(this.scene, this.camera);
+      } else {
+        // materials keep reflectivity in alpha for the post pass; with no post pass, close it so the page does not show through
+        this.renderer.render(this.scene, this.camera); const gl = this.renderer.getContext(); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true); this.renderer.state.reset();
+      }
+      this.tune();
     };
     loop();
   }
@@ -232,21 +227,21 @@ export class Engine {
     const dist = this.camera.position.distanceTo(t);
     // depth precision: scale the near plane with distance so a 2 km overview doesn't
     // z-fight (the flicker between ground, parks and roads that sit centimetres apart)
-    const near = THREE.MathUtils.clamp(dist * 0.02, 1, 60);
-    if (Math.abs(this.camera.near - near) / near > 0.15) { this.camera.near = near; this.camera.far = Math.max(9000, dist * 8); this.camera.updateProjectionMatrix(); }
+    const near = THREE.MathUtils.clamp(dist * 0.02, 0.5, 60);
+    if (Math.abs(this.camera.near - near) / near > 0.15) { this.camera.near = near; this.camera.far = 30000; this.camera.updateProjectionMatrix(); }
     // shadow frustum in coarse steps — resizing it every frame makes shadows shimmer
-    const half = THREE.MathUtils.clamp(Math.ceil((dist * 0.62) / 150) * 150, 150, 900);
+    const half = dist < 90 ? 75 : THREE.MathUtils.clamp(Math.ceil((dist * 0.62) / 150) * 150, 150, 1800);
     const cam = this.sun.shadow.camera;
     if (cam.right !== half) {
       cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half;
-      cam.near = 10; cam.far = 3000;
+      cam.near = 10; cam.far = 5200;
       cam.updateProjectionMatrix();
     }
     // snap to texel grid to avoid shimmering while panning
     const texel = (half * 2) / this.sun.shadow.mapSize.x;
     const sx = Math.round(t.x / texel) * texel, sz = Math.round(t.z / texel) * texel;
     this.sun.target.position.set(sx, 0, sz);
-    this.sun.position.set(sx + this.sunDir.x * 1200, this.sunDir.y * 1200, sz + this.sunDir.z * 1200);
+    this.sun.position.set(sx + this.sunDir.x * 2400, this.sunDir.y * 2400, sz + this.sunDir.z * 2400);
   }
 
   pick(clientX, clientY, objects) {
@@ -265,7 +260,7 @@ export class Engine {
   }
 }
 
-function detectQuality() {
+export function detectQuality() {
   const saved = localStorage.getItem('nc.quality');
   if (saved && saved !== 'auto') return saved;
   const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;

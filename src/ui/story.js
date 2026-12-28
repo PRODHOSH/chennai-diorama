@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { CATS, COMPARE } from '../content/places.js';
 import { MEDIA, creditLine } from '../content/media.js';
 import { img, srcset, video as vid, cfg } from '../media/cloudinary.js';
@@ -28,24 +29,18 @@ export class StoryPanel {
     this.stopAnims();
     const cat = CATS[place.cat] || CATS.community;
     this.el.style.setProperty('--c', cat.color);
-    this.el.hidden = false; this.el.classList.remove('closing');
+    this.el.hidden = false; this.el.classList.remove('closing'); document.body.classList.add('story-open');
     const stories = place.stories || [];
     const hero = place.hero ? MEDIA[place.hero] : null;
     const heroSrc = place.heroSrc || (hero ? hero.src : null);
-    const badges = [];
-    if (place.kind === 'illustrative') badges.push('<span class="badge illustrative">Illustrative example · not a real family</span>');
-    if (place.kind === 'real') badges.push('<span class="badge real">Real place</span>');
-    if (place.kind === 'community') badges.push('<span class="badge real">Shared by a visitor</span>');
-    if (place.recon) badges.push('<span class="badge recon">3D: stylised reconstruction</span>');
+    const kind = place.kind === 'illustrative' ? 'Illustrative, not a real family' : place.kind === 'community' ? 'Shared by a visitor' : place.recon ? 'Real place, stylised model' : 'Real place';
     this.scroll.innerHTML = `
-      <figure class="story-hero">${heroSrc ? `<img alt="${escapeHtml(hero?.caption || place.name)}" src="${img(heroSrc, 'hero')}" srcset="${srcset(heroSrc, 'hero')}" decoding="async">${hero ? `<figcaption>${escapeHtml(hero.author)} · ${hero.license}</figcaption>` : ''}` : '<canvas class="art" width="1040" height="650"></canvas>'}</figure>
+      <figure class="story-hero">${heroSrc ? `<img alt="${escapeHtml(hero?.caption || place.name)}" src="${img(heroSrc, 'hero')}" srcset="${srcset(heroSrc, 'hero')}" decoding="async">${hero ? `<figcaption>${escapeHtml(hero.author)}, ${hero.license}</figcaption>` : ''}` : '<canvas class="art" width="1040" height="650"></canvas>'}</figure>
       <div class="story-head">
-        <span class="eyebrow">${cat.label} <span class="ta">· ${cat.ta}</span></span>
         <h2 id="story-title">${escapeHtml(place.name)}</h2>
         ${place.ta ? `<p class="ta-title">${place.ta}</p>` : ''}
-        <div class="meta">${place.sub ? `<span>${escapeHtml(place.sub)}</span>` : ''}</div>
-        <div>${badges.join(' ')}</div>
-        ${place.inside ? `<button class="story-inside" id="story-inside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21V11h6v10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span><b>Step inside</b><small>${place.inside === 'temple' ? 'Walk through the gopuram into the courtyard at dusk' : place.inside === 'deepavali' ? 'The puja room before dawn — lamps, sweets, new clothes' : place.inside === 'pongal' ? 'The courtyard and the cattle shed on Pongal morning' : 'The verandah at sunrise — watch the kolam being drawn'}</small></span></button>` : ''}
+        <p class="meta">${[cat.label, place.sub && escapeHtml(place.sub), kind].filter(Boolean).join('. ')}</p>
+        ${place.inside ? `<button class="story-inside" id="story-inside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 21V11h6v10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span><b>Step inside</b><small>${place.inside === 'temple' ? 'Walk through the gopuram into the courtyard at dusk' : place.inside === 'deepavali' ? 'The puja room before dawn, lamps, sweets, new clothes' : place.inside === 'pongal' ? 'The courtyard and the cattle shed on Pongal morning' : 'The verandah at sunrise, watch the kolam being drawn'}</small></span></button>` : ''}
       </div>
       ${stories.length > 1 ? `<div class="story-tabs" role="tablist">${stories.map((s, i) => `<button role="tab" aria-selected="${i === storyIdx}" data-i="${i}">${escapeHtml(s.title)}</button>`).join('')}</div>` : ''}
       <article class="story-body" id="story-body"></article>`;
@@ -70,12 +65,12 @@ export class StoryPanel {
     if (!cv) return;
     const ctx = cv.getContext('2d');
     const cat = CATS[place.cat] || CATS.community;
-    ctx.fillStyle = '#1f2547'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const k = presetKolam(place.kolam || 'sikku-7', { bg: '#1f2547', line: cat.hex, dots: true });
+    ctx.fillStyle = '#0e3b47'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const k = presetKolam(place.kolam || 'sikku-7', { bg: '#0e3b47', line: cat.hex, dots: true });
     const tmp = document.createElement('canvas'); tmp.width = tmp.height = 900;
     renderKolam(tmp.getContext('2d'), k, { size: 900, transparent: true });
     ctx.globalAlpha = 0.85; ctx.drawImage(tmp, 70, -125, 900, 900); ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(244,236,223,0.9)'; ctx.font = '600 44px "Noto Serif Tamil", serif'; ctx.fillText(place.ta || '', 48, cv.height - 52);
+    ctx.fillStyle = 'rgba(244,236,223,0.9)'; ctx.font = '600 44px "Arima Variable", sans-serif'; ctx.fillText(place.ta || '', 48, cv.height - 52);
   }
 
   showStory(i) {
@@ -84,7 +79,7 @@ export class StoryPanel {
     this.scroll.querySelectorAll('.story-tabs button').forEach((b) => b.setAttribute('aria-selected', String(+b.dataset.i === i)));
     const body = $('#story-body');
     body.innerHTML = '';
-    if (s?.ta) body.insertAdjacentHTML('beforeend', `<p class="ta" style="color:var(--maroon);margin:0 0 4px;font-size:15px">${s.ta}</p>`);
+    if (s?.ta) body.insertAdjacentHTML('beforeend', `<p class="ta" style="color:var(--accent);margin:0 0 4px;font-size:15px">${s.ta}</p>`);
     if (s && this.place.stories.length === 1 && s.title) body.insertAdjacentHTML('beforeend', `<h4 style="margin-top:0">${escapeHtml(s.title)}</h4>`);
     for (const blk of s?.body || []) body.appendChild(this.block(blk));
     // community memories attached to this place
@@ -100,7 +95,7 @@ export class StoryPanel {
     for (const blk of s?.body || []) { (blk.gallery || []).forEach((k) => typeof k === 'string' && used.add(k)); if (blk.video) used.add(blk.video); if (blk.compare) { used.add(COMPARE[blk.compare].then); used.add(COMPARE[blk.compare].now); } }
     if (this.place.hero) used.add(this.place.hero);
     if (used.size) {
-      body.insertAdjacentHTML('beforeend', `<div class="credit"><b>Media</b> — ${[...used].filter((k) => MEDIA[k]).map((k) => `“${escapeHtml(MEDIA[k].caption || MEDIA[k].file)}” ${creditLine(MEDIA[k])}`).join('<br>')}<br>${cfg.enabled ? 'Delivered through Cloudinary (fetch · f_auto · q_auto · g_auto).' : 'Thumbnails by Wikimedia; connect Cloudinary for optimised delivery.'}</div>`);
+      body.insertAdjacentHTML('beforeend', `<div class="credit"><b>Media</b>. ${[...used].filter((k) => MEDIA[k]).map((k) => `“${escapeHtml(MEDIA[k].caption || MEDIA[k].file)}” ${creditLine(MEDIA[k])}`).join('<br>')}<br>${cfg.enabled ? 'Delivered through Cloudinary (fetch, f_auto, q_auto, g_auto).' : 'Thumbnails by Wikimedia; connect Cloudinary for optimised delivery.'}</div>`);
     }
   }
 
@@ -110,11 +105,11 @@ export class StoryPanel {
     else if (b.p) el.innerHTML = `<p>${escapeHtml(b.p)}</p>`;
     else if (b.h) el.innerHTML = `<h4>${escapeHtml(b.h)}</h4>`;
     else if (b.note) el.innerHTML = `<p class="note">${escapeHtml(b.note)}</p>`;
-    else if (b.illustrative) el.innerHTML = `<p class="note warn"><b>Illustrative story.</b> A composite written for this demonstration from widely shared Tamil household practice — not a real family. The house is a stylised stand-in on a real lane.</p>`;
+    else if (b.illustrative) el.innerHTML = `<p class="note warn"><b>Illustrative story.</b> A composite written for this demonstration from widely shared Tamil household practice, not a real family. The house is a stylised stand-in on a real lane.</p>`;
     else if (b.recon) el.innerHTML = `<p class="note"><b>About the 3D model.</b> ${escapeHtml(b.recon)}</p>`;
     else if (b.quote) el.innerHTML = `<blockquote><span class="ta">${escapeHtml(b.quote)}</span>${escapeHtml(b.en || '')}</blockquote>`;
     else if (b.facts) el.innerHTML = `<dl class="facts">${b.facts.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
-    else if (b.chips) el.innerHTML = `<p style="margin:14px 0 4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)">${escapeHtml(b.label || '')}</p><div class="chip-row">${b.chips.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('')}</div>`;
+    else if (b.chips) el.innerHTML = `<p class="meta">${escapeHtml(b.label || '')}</p><div class="chip-row">${b.chips.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('')}</div>`;
     else if (b.steps) el.innerHTML = `<ol class="step-list">${b.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`;
     else if (b.gallery) {
       const items = b.gallery.map((k) => (typeof k === 'string' ? MEDIA[k] : k)).filter(Boolean);
@@ -123,17 +118,17 @@ export class StoryPanel {
         const btn = document.createElement('button');
         btn.setAttribute('aria-label', `Open ${m.caption || 'media'} (${i + 1} of ${items.length})`);
         const thumb = m.kind === 'video' ? (m.poster || null) : img(m.src, 'thumb');
-        btn.innerHTML = thumb ? `<img loading="lazy" alt="${escapeHtml(m.caption || '')}" src="${thumb}">` : '<span style="display:grid;place-items:center;height:100%;color:var(--ink-3)">▶ video</span>';
-        if (m.kind === 'video') btn.insertAdjacentHTML('beforeend', '<span class="play">▶</span>');
+        btn.innerHTML = thumb ? `<img loading="lazy" alt="${escapeHtml(m.caption || '')}" src="${thumb}">` : '<span style="display:grid;place-items:center;height:100%;color:var(--text-muted)">Video</span>';
+        if (m.kind === 'video') btn.insertAdjacentHTML('beforeend', '<span class="play">' + icon('play') + '</span>');
         btn.onclick = () => this.lightbox.open(items, i);
         el.appendChild(btn);
       });
     } else if (b.video) {
       const m = MEDIA[b.video];
       const v = vid(m.src);
-      el.innerHTML = `<figure style="margin:14px 0"><video controls preload="none" playsinline style="width:100%;border-radius:12px;background:#111" ${v.poster ? `poster="${v.poster}"` : ''}><source src="${v.mp4}"></video><figcaption class="credit" style="border:0;margin:6px 0 0;padding:0">${escapeHtml(m.caption)} — ${creditLine(m)}</figcaption></figure>`;
+      el.innerHTML = `<figure style="margin:14px 0"><video controls preload="none" playsinline style="width:100%;border-radius:12px;background:#111" ${v.poster ? `poster="${v.poster}"` : ''}><source src="${v.mp4}"></video><figcaption class="credit" style="border:0;margin:6px 0 0;padding:0">${escapeHtml(m.caption)}, ${creditLine(m)}</figcaption></figure>`;
     } else if (b.kolam) {
-      el.innerHTML = `<figure style="margin:16px 0;text-align:center"><canvas width="760" height="760" style="width:100%;max-width:380px;border-radius:14px" aria-label="Animated kolam being drawn"></canvas><figcaption style="font-size:12.5px;color:var(--ink-3)">Watch the line being drawn — the same pattern opens in the Kolam Studio.</figcaption></figure>`;
+      el.innerHTML = `<figure class="k-fig"><canvas width="760" height="760" aria-label="Animated kolam being drawn"></canvas><figcaption>Watch the line being drawn, the same pattern opens in the Kolam Studio.</figcaption></figure>`;
       const cv = el.querySelector('canvas');
       const k = presetKolam(b.kolam);
       const paths = k.paths();
@@ -148,12 +143,12 @@ export class StoryPanel {
       loop();
     } else if (b.audio) {
       el.className = 'audio-card';
-      el.innerHTML = `<button aria-label="Play ${escapeHtml(b.label)}">▶</button><div><b>${escapeHtml(b.label)}</b><small>${escapeHtml(b.note || '')}</small></div>`;
+      el.innerHTML = `<button class="btn square light" aria-label="Play ${escapeHtml(b.label)}">${icon('play')}</button><div><b>${escapeHtml(b.label)}</b><small>${escapeHtml(b.note || '')}</small></div>`;
       el.querySelector('button').onclick = () => this.sound.preview(b.audio);
     } else if (b.compare) {
       const c = COMPARE[b.compare];
       el.appendChild(compareWidget(c));
-      el.insertAdjacentHTML('beforeend', `<p style="font-size:13.5px;color:var(--ink-3);margin-top:8px">${escapeHtml(c.text)}</p>`);
+      el.insertAdjacentHTML('beforeend', `<p style="font-size:13.5px;color:var(--text-muted);margin-top:8px">${escapeHtml(c.text)}</p>`);
     } else if (b.days) {
       el.innerHTML = `<div class="days" role="tablist">${b.days.map((d, i) => `<button role="tab" aria-selected="${i === 1}" data-i="${i}"><span class="ta">${d.ta}</span>${d.en}</button>`).join('')}</div><p class="day-text"></p>`;
       const txt = el.querySelector('.day-text');
@@ -163,7 +158,7 @@ export class StoryPanel {
     } else if (b.action) {
       el.className = 'story-actions';
       const btn = document.createElement('button');
-      btn.className = 'btn ' + (b.action.startsWith('mode') || b.action.startsWith('inside') ? 'terracotta' : b.action.startsWith('studio') ? '' : 'light');
+      btn.className = 'btn ' + (b.action.startsWith('mode') || b.action.startsWith('inside') || b.action.startsWith('studio') ? 'solid' : 'light');
       btn.textContent = b.label;
       btn.onclick = () => this.onAction(b.action);
       el.appendChild(btn);
@@ -176,7 +171,7 @@ export class StoryPanel {
   close(silent) {
     if (this.el.hidden) return;
     this.stopAnims();
-    this.el.classList.add('closing');
+    this.el.classList.add('closing'); document.body.classList.remove('story-open');
     setTimeout(() => { this.el.hidden = true; this.el.classList.remove('closing'); }, state.reduceMotion ? 0 : 320);
     if (!silent) this.onClose?.(this.place);
     this.place = null;
@@ -209,7 +204,7 @@ export class Lightbox {
   show(i) {
     const n = this.items.length; this.i = (i + n) % n;
     const m = this.items[this.i];
-    const cap = `${escapeHtml(m.caption || '')}${m.author ? ` — ${m.file ? creditLine(m) : escapeHtml(m.author)}` : ''}`;
+    const cap = `${escapeHtml(m.caption || '')}${m.author ? `, ${m.file ? creditLine(m) : escapeHtml(m.author)}` : ''}`;
     if (m.kind === 'video') {
       const v = m.src.publicId ? vid(m.src) : vid(m.src);
       this.fig.innerHTML = `<video controls autoplay playsinline ${v.poster ? `poster="${v.poster}"` : ''}><source src="${v.mp4}"></video><figcaption>${cap}</figcaption>`;

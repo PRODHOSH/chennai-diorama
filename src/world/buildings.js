@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { hash } from '../core/state.js';
 import { centroid, inPoly, bboxOf } from './geo.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { facadeMaterial } from './facade.js';
+import { scatter } from './scatter.js';
+import { weathered } from '../core/glsl.js';
 
 /**
  * All ~2,400 OSM building footprints extruded into ONE merged mesh.
@@ -16,14 +20,14 @@ const WALL_PALETTE = [
 ];
 const ROOF_PALETTE = ['#b9b0a2', '#a9a196', '#c3b9a8', '#9f9488', '#b0846c', '#a6a39c', '#c7bfae'];
 
-export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
+export function buildBuildings(city, { exclude = [], overrides = {}, engine } = {}) {
   const pos = [], nor = [], uv = [], col = [], info = [];
   const triStart = []; // per building index → first triangle
   const meta = [];
   let tri = 0;
   const c = new THREE.Color();
 
-  const tanks = [];
+  const tanks = [], edges = [], heads = [], acs = [], dishes = [];
 
   for (const b of city.buildings) {
     const ctr = centroid(b.o);
@@ -54,14 +58,18 @@ export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
         // build-geo.mjs normalises outer rings and holes so that (-dz, dx) always faces
         // away from the solid; the triangle order below winds front faces that way.
         const nx = -dz / L, nz = dx / L;
-        const quad = [[a[0], base, a[1], u, 0], [bb[0], base, bb[1], u + L, 0], [bb[0], h, bb[1], u + L, h - base], [a[0], h, a[1], u, h - base]];
+        // uv in whole bays and whole storeys, so a window is never cut by a corner or a parapet
+        const bays = L < 1.5 ? 0 : Math.max(1, Math.round(L / 3.3)), u0 = Math.ceil(u), uA = bays ? u0 : 0.02, uB = bays ? u0 + bays : 0.08, vT = Math.max(1, Math.round((h - base) / 3.3));
+        u = u0;
+        const quad = [[a[0], base, a[1], uA, 0], [bb[0], base, bb[1], uB, 0], [bb[0], h, bb[1], uB, vT - 0.001], [a[0], h, a[1], uA, vT - 0.001]];
+        if (!isRoof) edges.push([a[0], a[1], bb[0], bb[1], nx, nz, h, L, seed, cls, b.a, wallHex]);
         const order = [0, 1, 2, 0, 2, 3];
         for (const k of order) {
           const q = quad[k];
           pos.push(q[0], q[1], q[2]); nor.push(nx, 0, nz); uv.push(q[3], q[4]);
           col.push(c.r, c.g, c.b); info.push(idx, 1, seed, cls);
         }
-        tri += 2; u += L;
+        tri += 2; u += bays;
       }
     }
     // ---- roof
@@ -85,8 +93,14 @@ export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
       tri += tris.length;
     }
 
+    if (!isRoof && cls !== 2 && b.a > 70 && !ov.noTank) {
+      // stair head-room, and a dish or two, set well inside the terrace
+      const [cx, cz] = ctr, e = b.o[0], e2 = b.o[1], ry = Math.atan2(e2[1] - e[1], e2[0] - e[0]);
+      if (inPoly(ctr, b.o) && seed > 0.25) heads.push({ x: cx, y: h, z: cz, ry: -ry, sx: Math.min(4.2, Math.sqrt(b.a) * 0.3), sy: 2.5, sz: Math.min(3, Math.sqrt(b.a) * 0.24), c: wallHex });
+      const n = Math.min(4, Math.floor(b.a / 130)); for (let k = 0; k <= n; k++) { const q = b.o[Math.floor(hash(b.id + k * 7) * b.o.length)], t = 0.2 + 0.25 * hash(b.id * 2 + k); const x = q[0] + (cx - q[0]) * t, z = q[1] + (cz - q[1]) * t; if (hash(b.id * 9 + k) > 0.45 && inPoly([x, z], b.o)) (hash(b.id + k * 3) > 0.5 ? dishes : acs).push({ x, y: h, z, ry: hash(k + b.id) * 6, sx: 1 }); }
+    }
     // Black PVC water tanks on terraces are a defining Chennai skyline detail.
-    if (!isRoof && cls !== 2 && (ov.lv ?? b.lv) >= 2 && b.a > 50 && b.a < 900 && hash(b.id * 13) > 0.38 && !ov.noTank) {
+    if (!isRoof && cls !== 2 && (ov.lv ?? b.lv) >= 1 && b.a > 50 && b.a < 900 && hash(b.id * 13) > 0.38 && !ov.noTank) {
       const bb = bboxOf(b.o);
       for (let tries = 0; tries < 6; tries++) {
         const px = bb.x0 + (bb.x1 - bb.x0) * (0.25 + 0.5 * hash(b.id + tries * 31));
@@ -104,7 +118,7 @@ export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
   g.setAttribute('aInfo', new THREE.Float32BufferAttribute(info, 4));
   g.computeBoundingSphere();
 
-  const material = makeBuildingMaterial();
+  const material = facadeMaterial();
   const mesh = new THREE.Mesh(g, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -113,7 +127,7 @@ export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
   // water tanks — instanced
   const tankGeo = new THREE.CylinderGeometry(0.75, 0.75, 1.4, 12);
   tankGeo.translate(0, 0.7 + 0.25, 0);
-  const tankMat = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.55, metalness: 0.0 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.42, metalness: 0.0 });
   const tankMesh = new THREE.InstancedMesh(tankGeo, tankMat, tanks.length);
   const m = new THREE.Matrix4();
   tanks.forEach(([x, y, z, s], i) => { m.makeScale(s, s, s).setPosition(x, y, z); tankMesh.setMatrixAt(i, m); });
@@ -121,6 +135,24 @@ export function buildBuildings(city, { exclude = [], overrides = {} } = {}) {
 
   const group = new THREE.Group();
   group.add(mesh, tankMesh);
+
+  // ---- the skyline: parapets, stair heads, condensers, dishes. None of it is pickable, all of it casts shadows.
+  const wallMat = weathered(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 }), { amount: 0.55, scale: 0.8, relief: 0.25, key: 'parapet' });
+  const low = engine?.quality === 'low';
+  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  if (engine) {
+    group.add(scatter(engine, box, wallMat, edges.filter((e) => e[7] > 1.2 && (!low || e[7] > 6)).map(([ax, az, bx, bz, nx, nz, y, L, sd, , , hex]) => ({ x: (ax + bx) / 2 - nx * 0.1, y: y - 0.12, z: (az + bz) / 2 - nz * 0.1, ry: -Math.atan2(bz - az, bx - ax), sx: L, sy: 0.75 + sd * 0.45, sz: 0.2, c: hex })), { tile: 260, maxDist: low ? 500 : 1500, name: 'parapets' }));
+    group.add(scatter(engine, box, wallMat, heads, { tile: 260, maxDist: 1500 }));
+    if (!low) {
+      // concrete chajjas: the sun-shade slab over every storey of the older streets
+      const sh = []; for (const [ax, az, bx, bz, nx, nz, y, L, sd, c] of edges) if (c < 0.5 && L > 4 && sd > 0.45) { const n = Math.round(y / 3.3); for (let k = 1; k < Math.min(n, 5); k++) sh.push({ x: (ax + bx) / 2 + nx * 0.24, y: (y / n) * k - 0.08, z: (az + bz) / 2 + nz * 0.24, ry: -Math.atan2(bz - az, bx - ax), sx: L * 0.98, sy: 0.13, sz: 0.52, c: '#b9b3a8' }); }
+      group.add(scatter(engine, box, wallMat, sh, { tile: 260, maxDist: 650, name: 'chajjas' }));
+      const ac = mergeGeometries([new THREE.BoxGeometry(0.95, 0.7, 0.38).translate(0, 0.42, 0), new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14).rotateX(Math.PI / 2).translate(-0.12, 0.42, 0.2)]);
+      group.add(scatter(engine, ac, new THREE.MeshStandardMaterial({ color: '#c9ccca', roughness: 0.55, metalness: 0.2 }), acs, { tile: 260, maxDist: 420 }));
+      const dish = mergeGeometries([new THREE.SphereGeometry(0.55, 14, 5, 0, Math.PI * 2, 0, 0.75).rotateX(Math.PI * 0.78).translate(0, 1.25, 0.3), new THREE.CylinderGeometry(0.035, 0.035, 1.1, 5).translate(0, 0.55, 0)]);
+      group.add(scatter(engine, dish, new THREE.MeshStandardMaterial({ color: '#b4b8b8', roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }), dishes, { tile: 260, maxDist: 420 }));
+    }
+  }
 
   const findIndex = (faceIndex) => {
     let lo = 0, hi = triStart.length - 1;
@@ -139,90 +171,3 @@ export function upward(all, t) {
   return y >= 0 ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]];
 }
 
-export function makeBuildingMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.0 });
-  const uniforms = {
-    uNight: { value: 0 },        // 0 day → 1 night
-    uLit: { value: 0.35 },       // fraction of windows lit at night
-    uWarm: { value: new THREE.Color('#ffc477') },
-    uHover: { value: -1 },
-    uSelect: { value: -1 },
-    uTime: { value: 0 },
-    uFestive: { value: 0 },      // Deepavali: extra-warm, more windows lit
-  };
-  mat.userData.uniforms = uniforms;
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute vec4 aInfo; varying vec4 vInfo; varying vec2 vUv2; varying vec3 vWPos;`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
-        vInfo = aInfo; vUv2 = uv;`)
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform float uNight; uniform float uLit; uniform vec3 uWarm; uniform float uHover; uniform float uSelect; uniform float uTime; uniform float uFestive;
-        varying vec4 vInfo; varying vec2 vUv2; varying vec3 vWPos;
-        float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float isWall = vInfo.y; float seed = vInfo.z; float cls = vInfo.w;
-        vec3 winEmit = vec3(0.0);
-        if (isWall > 0.5 && cls < 2.5) {
-          float floorH = cls > 0.5 ? 3.2 : 3.4;
-          float fy = vUv2.y / floorH;
-          float floorIdx = floor(fy);
-          float fyf = fract(fy);
-          float bayW = cls > 0.5 ? 2.6 : 3.1 + seed * 0.8;
-          float fx = vUv2.x / bayW;
-          float bayIdx = floor(fx);
-          float fxf = fract(fx);
-          // horizontal floor band (chajja / sunshade line) — a strong shadow line under each floor
-          float band = smoothstep(0.0, 0.05, fyf) * (1.0 - smoothstep(0.93, 0.99, fyf));
-          diffuseColor.rgb *= mix(0.78, 1.0, band);
-          // top coping
-          float top = step(vWPos.y, 0.0);
-          bool ground = floorIdx < 0.5;
-          float wx = cls > 0.5 ? 0.18 : 0.26; float wy0 = ground ? 0.0 : 0.3; float wy1 = ground ? 0.78 : 0.8;
-          float inWin = step(wx, fxf) * step(fxf, 1.0 - wx) * step(wy0, fyf) * step(fyf, wy1);
-          float rnd = h21(vec2(bayIdx + seed * 91.0, floorIdx + seed * 13.0));
-          if (ground && cls < 0.5) {
-            // shopfronts: rolling shutters in faded blues/greens/greys, some open (warm interior)
-            vec3 shutter = mix(vec3(0.42,0.48,0.52), mix(vec3(0.32,0.47,0.44), vec3(0.55,0.42,0.33), step(0.5, rnd)), step(0.35, rnd));
-            float ribs = 0.88 + 0.12 * step(0.5, fract(vUv2.y * 6.0));
-            vec3 open = vec3(0.16,0.12,0.09);
-            vec3 sc = rnd > 0.55 ? open : shutter * ribs;
-            diffuseColor.rgb = mix(diffuseColor.rgb, sc, inWin);
-            float lit = step(0.5, rnd) * uNight;
-            winEmit += inWin * lit * uWarm * (0.9 + uFestive * 0.8);
-          } else {
-            vec3 glass = mix(vec3(0.2,0.24,0.27), vec3(0.32,0.36,0.38), rnd);
-            // painted window grills/shutters typical of older buildings
-            float grill = step(0.86, fract(fxf * 4.0)) * step(cls, 0.5);
-            glass = mix(glass, diffuseColor.rgb * 0.55, grill);
-            diffuseColor.rgb = mix(diffuseColor.rgb, glass, inWin);
-            float litP = uLit + uFestive * 0.08;
-            float lit = step(1.0 - litP, h21(vec2(bayIdx * 1.7 + seed * 33.0, floorIdx * 3.1 + seed))) * uNight;
-            vec3 tint = mix(uWarm, vec3(0.75,0.85,1.0), step(0.82, rnd) * (1.0 - uFestive));
-            winEmit += inWin * lit * tint * (0.7 + 0.5 * rnd);
-          }
-        } else if (isWall < 0.5 && cls < 2.5) {
-          // terrace: weathered concrete with subtle patching
-          float n = h21(floor(vUv2 * 0.5));
-          diffuseColor.rgb *= 0.92 + 0.12 * n;
-        }
-        // hover / select highlight
-        float id = vInfo.x;
-        float hov = 1.0 - step(0.5, abs(id - uHover));
-        float sel = 1.0 - step(0.5, abs(id - uSelect));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.02, 0.9) + vec3(0.06, 0.03, 0.0), hov * 0.9);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98, 0.78, 0.45), sel * 0.35 * (0.75 + 0.25 * sin(uTime * 3.0)));
-        // ambient occlusion at the street: darken the lowest metre
-        if (isWall > 0.5) diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 2.2, vUv2.y));
-      `)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += winEmit * 0.42 + sel * vec3(0.25, 0.14, 0.03) * uNight;`);
-  };
-  mat.customProgramCacheKey = () => 'nc-buildings-v1';
-  return mat;
-}

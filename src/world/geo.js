@@ -103,6 +103,8 @@ export function polygonGeometry(outer, holes = [], y = 0) {
 }
 
 /** ribbon along a polyline (for roads, rails, rivers). Returns raw arrays to merge. */
+/** the same line with a point at least every `step` metres, so a deck can follow its ramp */
+export function dense(line, step = 6) { const o = [line[0]]; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; }
 export function ribbon(line, width, y = 0, yFn = null) {
   const n = line.length; if (n < 2) return null;
   const pos = [], uv = [], idx = [];

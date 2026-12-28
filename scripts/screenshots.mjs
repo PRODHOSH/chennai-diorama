@@ -1,91 +1,45 @@
 #!/usr/bin/env node
 /**
- * Captures the README screenshots from the real app.
+ * Captures the images in the README from the real app. Needs Google Chrome.
  *   npm run build && npm run screenshots
- * Uses your installed Google Chrome through playwright-core (no extra browser download),
- * serves dist/ with `vite preview`, and writes JPGs to docs/screenshots/.
+ * It serves dist/ with `vite preview` and writes JPGs to docs/screenshots/.
  */
-import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
+import { chromium } from 'playwright-core';
 
-const PORT = 4181;
-const OUT = 'docs/screenshots';
-fs.mkdirSync(OUT, { recursive: true });
-
+const PORT = 4199, OUT = 'docs/screenshots', URL = `http://localhost:${PORT}/`;
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-await sleep(2500);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+for (let i = 0; i < 40; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await wait(250); }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] });
-
-const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null; // e.g. ONLY=storm,film npm run screenshots
-
-async function shot(name, setup, { width = 1600, height = 1000, scale = 1, hideUi = false, mobile = false } = {}) {
-  if (ONLY && !ONLY.includes(name)) return;
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
+async function open(phone) {
+  const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1600, height: 900 }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage();
-  await page.addInitScript(() => { localStorage.setItem('nc.onboarded', '1'); localStorage.setItem('nc.quality', 'high'); });
-  await page.goto(`http://localhost:${PORT}/`);
-  await page.waitForFunction(() => document.querySelector('#loader.done') && window.__nc, null, { timeout: 90000 });
-  await sleep(4800); // let the opening fly-in finish
-  await page.evaluate(() => { document.querySelector('#modal').hidden = true; });
-  await page.evaluate(setup);
-  if (hideUi) await page.evaluate(() => document.body.classList.add('filming'));
-  await sleep(600);
-  await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 86 });
-  console.log('✓', name);
-  await ctx.close();
+  await page.addInitScript((q) => { localStorage.setItem('nc.onboarded', '1'); localStorage.setItem('nc.quality', q); }, phone ? 'low' : 'high');
+  await page.goto(URL); await page.waitForFunction(() => window.__nc && document.querySelector('#loader.done'), null, { timeout: 60000 }); await wait(5000);
+  return page;
 }
-
-const wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;
-const S = (body) => new Function(`return (async () => { const nc = window.__nc; ${body} })();`);
+const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 84 });
+const story = (page, id) => page.evaluate((i) => __nc.openPlace(__nc.places.find((p) => p.id === i)), id);
 
 try {
-  await shot('hero', S(`nc.env.setTime('golden'); nc.env.transition(0.01);
-    await nc.engine.flyTo({ target: [-150, 0, -40], dist: 480, polar: 1.1, azimuth: -0.42, duration: 0.01 }); ${wait(2500)}`), { hideUi: true });
+  const page = await open(false);
+  // name, time of day, [x, z], distance, tilt, heading
+  for (const [name, time, at, dist, polar, azimuth] of [
+    ['hero', 'golden', [-150, -40], 520, 1.1, -0.42], ['city', 'morning', [300, 1500], 3200, 0.95, -0.9], ['marina', 'golden', [1060, 3000], 160, 1.34, -0.75],
+    ['mylapore', 'golden', [-660, 5400], 270, 1.08, 1], ['napier', 'morning', [979, 1520], 230, 1.16, -0.75], ['airport', 'morning', [-12060, 10700], 620, 1.12, 2.8], ['night', 'night', [200, 300], 900, 1.12, -0.5],
+  ]) {
+    await page.evaluate(([time, at, dist, polar, azimuth]) => { document.body.classList.add('filming'); __nc.env.setTime(time); __nc.env.transition(0.01); return __nc.engine.flyTo({ target: [at[0], 0, at[1]], dist, polar, azimuth, duration: 0.01 }); }, [time, at, dist, polar, azimuth]);
+    await wait(1500); await shot(page, name);
+  }
+  await page.evaluate(() => { document.body.classList.remove('filming'); __nc.env.setTime('morning'); __nc.env.transition(0.01); });
+  await story(page, 'kapaleeshwarar'); await wait(4500); await shot(page, 'story'); await page.evaluate(() => __nc.story.close(true));
+  for (const id of ['temple', 'deepavali', 'pongal']) { await page.evaluate((i) => __nc.interior.open(i), id); await wait(3200); await shot(page, `in-${id}`); await page.evaluate(() => __nc.interior.close()); await wait(700); }
+  await page.evaluate(() => { const s = __nc.studio; s.open(); s.loadPreset('margazhi-9'); s.pause(); s.progress = 1; s.render(); }); await wait(600); await shot(page, 'studio');
 
-  await shot('central-story', S(`nc.env.setTime('golden'); nc.env.transition(0.01);
-    nc.openPlace(nc.places.find((p) => p.id === 'central')); ${wait(4200)}`));
-
-  await shot('temple', S(`const p = nc.places.find((x) => x.id === 'kandhakottam');
-    nc.env.setTime('evening'); nc.env.transition(0.01);
-    await nc.engine.flyTo({ target: [p._focus[0], 0, p._focus[1]], dist: 120, polar: 1.12, azimuth: 2.0, duration: 0.01 }); ${wait(2500)}`), { hideUi: true });
-
-  await shot('temple-inside', S(`nc.interior.open('temple'); ${wait(4500)}`));
-
-  await shot('deepavali', S(`nc.setMode('deepavali'); nc.env.transition(0.01);
-    await nc.engine.flyTo({ target: [100, 0, 60], dist: 900, polar: 1.15, azimuth: -0.3, duration: 0.01 }); ${wait(5000)}
-    for (let i = 0; i < 5; i++) nc.fireworks.launch([-30 + i * 60, -200], ['peony', 'ring', 'willow', 'crossette', 'peony'][i]); ${wait(2300)}`), { hideUi: true });
-
-  await shot('deepavali-room', S(`nc.interior.open('deepavali'); ${wait(4500)}`));
-
-  await shot('pongal-cattle', S(`nc.interior.open('pongal'); ${wait(2500)}
-    document.querySelectorAll('#interior-days button')[2].click(); ${wait(3200)}`));
-
-  await shot('kolam-studio', S(`nc.studio.open('margazhi-9'); ${wait(600)} nc.studio.loadPreset('margazhi-9'); nc.studio.progress = 1; nc.studio.pause(); nc.studio.render(); ${wait(800)}`));
-
-  await shot('storm', S(`nc.env.setWeather('storm'); nc.weather.set('storm', 0.01); ${wait(300)} nc.env.transition(0.01);
-    await nc.engine.flyTo({ target: [60, 0, -40], dist: 300, polar: 1.12, azimuth: -0.35, duration: 0.01 }); ${wait(3500)}`), { hideUi: true });
-
-  await shot('metro', S(`nc.metro.setXray(true); document.querySelector('#metro-legend').hidden = false; document.querySelector('#btn-metro').setAttribute('aria-pressed', 'true');
-    await nc.engine.flyTo({ target: [-80, 0, 60], dist: 520, polar: 1.15, azimuth: -0.6, duration: 0.01 }); ${wait(3500)}`));
-
-  await shot('streets', S(`const it = nc.names.group.userData.named.find((n) => /City Tower/.test(n.en));
-    await nc.engine.flyTo({ target: [it.p[0] + it.n[0] * 6, 0, it.p[1] + it.n[1] * 6], dist: 70, polar: 1.0, azimuth: Math.atan2(it.n[0], it.n[1]) + 0.25, duration: 0.01 }); ${wait(2000)}`), { hideUi: true });
-
-  await shot('fort-story', S(`nc.openPlace(nc.places.find((p) => p.id === 'fort')); ${wait(4200)}
-    document.querySelectorAll('.story-tabs button')[0]?.click(); ${wait(1500)}`));
-
-  await shot('step-inside', S(`document.querySelector('#btn-inside').click(); ${wait(1200)}`));
-
-  await shot('film', S(`nc.film.play(); ${wait(1500)}
-    for (let i = 0; i < 4; i++) { document.querySelector('#film-next').click(); ${wait(400)} } ${wait(6000)}
-    document.querySelector('#film-title').classList.remove('show'); ${wait(800)}`));
-
-  await shot('mobile', S(`nc.env.setTime('golden'); nc.env.transition(0.01); ${wait(1500)}`), { width: 390, height: 844, scale: 2, mobile: true });
-  await shot('mobile-story', S(`nc.openPlace(nc.places.find((p) => p.id === 'central')); ${wait(4200)}`), { width: 390, height: 844, scale: 2, mobile: true });
-} finally {
-  await browser.close();
-  server.kill();
-}
+  const phone = await open(true);
+  await shot(phone, 'm-home'); await story(phone, 'kapaleeshwarar'); await wait(4500); await shot(phone, 'm-story');
+  await phone.evaluate(() => { __nc.story.close(true); const s = __nc.studio; s.open(); s.loadPreset('sikku-5-diamond'); s.progress = 1; s.render(); }); await wait(700); await shot(phone, 'm-studio');
+  console.log('Saved to', OUT);
+} finally { await browser.close(); server.kill(); }

@@ -1,0 +1,5 @@
+// the kolam beside the contents is drawn as you read, and closes on the last line
+const line = document.querySelector('.kolam path'), heads = [...document.querySelectorAll('main h2[id]')], links = [...document.querySelectorAll('aside a')], main = document.querySelector('main'); let queued = false;
+const update = () => { queued = false; const r = main.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))); line.style.strokeDashoffset = 1 - p; const now = heads.filter((h) => h.getBoundingClientRect().top < innerHeight * 0.35).at(-1); links.forEach((a) => (now && a.hash === '#' + now.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); };
+const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } }; addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); update();
+const c = document.querySelector('.compare'); c.querySelector('input').addEventListener('input', (e) => c.style.setProperty('--x', e.target.value + '%'));

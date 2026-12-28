@@ -28,8 +28,8 @@ export class Fireworks {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
       uniforms: { uScale: { value: 3.2 } },
       vertexShader: /* glsl */ `attribute float aSize; varying vec3 vC; uniform float uScale;
-        void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale * (900.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */ `varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(vC * a * 2.6, a); }`,
+        void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(aSize * uScale * (900.0 / -mv.z), aSize * 5.5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: /* glsl */ `varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); float a = smoothstep(0.5, 0.0, r); a *= a; gl_FragColor = vec4(mix(vC * vC, vec3(1.0), smoothstep(0.14, 0.0, r) * 0.5) * a * 1.9, a); }`,
     });
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
@@ -79,7 +79,7 @@ export class Fireworks {
     }
     this.flash.position.set(s.x, s.y, s.z);
     this.flash.color.setRGB(...s.col);
-    this.flash.intensity = 9e3;
+    this.flash.intensity = 5e3;
     this.onBoom?.(s);
   }
 

@@ -1,4 +1,4 @@
-# Namma Chennai — everyone is welcome, people and crawlers alike.
+# Namma Chennai. Everyone is welcome, people and crawlers alike.
 User-agent: *
 Allow: /
 

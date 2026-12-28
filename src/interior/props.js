@@ -1,21 +1,23 @@
 import * as THREE from 'three';
+import { surface } from '../core/surface.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Hand-built props for the house interiors — everything procedural, proportioned from
  * everyday Tamil household objects. Materials share a small palette so scenes stay coherent.
  */
+const std = (color, roughness, kind, o = {}, k) => surface(new THREE.MeshStandardMaterial({ color, roughness, ...o }), kind, k);
 export const MAT = {
-  brass: () => new THREE.MeshStandardMaterial({ color: '#d6a947', metalness: 1, roughness: 0.28 }),
-  copper: () => new THREE.MeshStandardMaterial({ color: '#c0764a', metalness: 1, roughness: 0.35 }),
-  clay: () => new THREE.MeshStandardMaterial({ color: '#a8552f', roughness: 0.92 }),
-  teak: () => new THREE.MeshStandardMaterial({ color: '#5b3a22', roughness: 0.6 }),
-  teakDark: () => new THREE.MeshStandardMaterial({ color: '#3e2716', roughness: 0.55 }),
-  redOxide: () => new THREE.MeshStandardMaterial({ color: '#8e3a2a', roughness: 0.32, metalness: 0.05 }),
-  lime: (c = '#efe6cf') => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }),
-  granite: () => new THREE.MeshStandardMaterial({ color: '#8f8576', roughness: 0.85 }),
-  tile: () => new THREE.MeshStandardMaterial({ color: '#a9533a', roughness: 0.82 }),
-  leaf: () => new THREE.MeshStandardMaterial({ color: '#3f7f35', roughness: 0.6, side: THREE.DoubleSide }),
+  brass: () => std('#d9ac4c', 0.24, 'metal', { metalness: 1 }),
+  copper: () => std('#c0764a', 0.32, 'metal', { metalness: 1 }),
+  clay: () => std('#b0603c', 0.9, 'clay'),
+  teak: () => std('#70472a', 0.55, 'wood'),
+  teakDark: () => std('#4a2e1b', 0.5, 'wood'),
+  redOxide: () => std('#8e3a2a', 0.3, 'oxide'),
+  lime: (c = '#ece8de') => std(c, 0.93, 'plaster'),
+  granite: () => std('#a19c94', 0.82, 'stone'),
+  tile: () => std('#b0583c', 0.82, 'clay'),
+  leaf: () => std('#4b8a3c', 0.5, 'leaf', { side: THREE.DoubleSide }),
 };
 
 export function canvasTexture(w, h, draw, repeat) {

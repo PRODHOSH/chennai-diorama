@@ -18,7 +18,7 @@ export class Pins {
     const b = document.createElement('button');
     b.className = 'pin' + (place.major ? ' major' : '') + (place.kind === 'illustrative' ? ' illustrative' : '') + (place.kind === 'community' ? ' community' : '');
     b.style.setProperty('--c', cat.color);
-    b.setAttribute('aria-label', `${place.name}${place.kind === 'illustrative' ? ' (illustrative example)' : ''} — ${cat.label}${place.inside ? ' — you can step inside' : ''}`);
+    b.setAttribute('aria-label', `${place.name}${place.kind === 'illustrative' ? ' (illustrative example)' : ''}, ${cat.label}${place.inside ? ', you can step inside' : ''}`);
     b.innerHTML = `<span class="label">${escapeHtml(place.name)}${place.ta ? `<span class="ta">${place.ta}</span>` : ''}</span><span class="bubble">${ICONS[place.icon || cat.icon] || ''}</span><span class="stem"></span>${place.count ? `<span class="count">${place.count}</span>` : ''}${place.inside ? '<span class="door"><svg viewBox="0 0 24 24"><path d="M6 21V4h12v17M3 21h18" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Inside</span>' : ''}`;
     b.onclick = (e) => { e.stopPropagation(); this.onSelect(place); };
     this.root.appendChild(b);
@@ -57,10 +57,10 @@ export class Search {
   constructor({ city, places, atlas, buildingsMeta, onPick }) {
     this.input = $('#search-input'); this.list = $('#search-results'); this.onPick = onPick;
     const idx = [];
-    for (const p of places) idx.push({ t: p.name, ta: p.ta, sub: (CATS[p.cat]?.label || '') + (p.kind === 'illustrative' ? ' · illustrative' : ''), c: CATS[p.cat]?.color, type: 'place', ref: p, rank: 0 });
+    for (const p of places) idx.push({ t: p.name, ta: p.ta, sub: (CATS[p.cat]?.label || '') + (p.kind === 'illustrative' ? ', illustrative' : ''), c: CATS[p.cat]?.color, type: 'place', ref: p, rank: 0 });
     for (const a of atlas) idx.push({ t: a.name, ta: a.ta, sub: 'Beyond the map', c: CATS[a.cat]?.color, type: 'atlas', ref: a, rank: 1 });
     const seen = new Set();
-    buildingsMeta.forEach((m) => { if (m.name && !seen.has(m.name)) { seen.add(m.name); idx.push({ t: m.name, ta: m.nameTa, sub: `Building · ${m.levels} floor${m.levels > 1 ? 's' : ''} · OpenStreetMap`, type: 'xz', ref: { x: m.c[0], z: m.c[1], h: m.h }, rank: 2 }); } });
+    buildingsMeta.forEach((m) => { if (m.name && !seen.has(m.name)) { seen.add(m.name); idx.push({ t: m.name, ta: m.nameTa, sub: `Building, ${m.levels} floor${m.levels > 1 ? 's' : ''}, OpenStreetMap`, type: 'xz', ref: { x: m.c[0], z: m.c[1], h: m.h }, rank: 2 }); } });
     const streets = new Map();
     for (const r of city.roads) if (r.n) { const s = streets.get(r.n) || { pts: [], ta: r.nt }; s.pts.push(r.p[Math.floor(r.p.length / 2)]); streets.set(r.n, s); }
     for (const [n, s] of streets) { const m = s.pts[Math.floor(s.pts.length / 2)]; idx.push({ t: n, ta: s.ta, sub: 'Street', type: 'xz', ref: { x: m[0], z: m[1], h: 0 }, rank: 3 }); }
@@ -86,7 +86,7 @@ export class Search {
     this.list.hidden = false;
     this.input.setAttribute('aria-expanded', 'true');
     if (!this.results.length) { this.list.innerHTML = `<li class="empty">No places named “${escapeHtml(q)}” on this map yet.</li>`; return; }
-    this.list.innerHTML = this.results.map((r, i) => `<li role="option" id="sr-${i}" aria-selected="${i === this.sel}" data-i="${i}"><span class="dot" style="--c:${r.c || 'var(--ink-3)'}"></span><span class="t"><b>${escapeHtml(r.t)}${r.ta ? ` <span class="ta" style="color:var(--maroon);font-weight:400">${r.ta}</span>` : ''}</b><small>${escapeHtml(r.sub)}</small></span></li>`).join('');
+    this.list.innerHTML = this.results.map((r, i) => `<li role="option" id="sr-${i}" aria-selected="${i === this.sel}" data-i="${i}"><span class="dot" style="--c:${r.c || 'var(--text-muted)'}"></span><span class="t"><b>${escapeHtml(r.t)}${r.ta ? ` <span class="ta" style="color:var(--accent);font-weight:400">${r.ta}</span>` : ''}</b><small>${escapeHtml(r.sub)}</small></span></li>`).join('');
     this.list.querySelectorAll('li[data-i]').forEach((li) => li.onclick = () => this.pick(+li.dataset.i));
   }
   keys(e) {

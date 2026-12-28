@@ -6,6 +6,9 @@ import { renderKolam } from '../kolam/engine.js';
 import { presetKolam } from '../kolam/presets.js';
 import { radialTex } from './nature.js';
 import { cow, haystack } from '../interior/props.js';
+import { Sky } from './sky.js';
+import { ROAD_NIGHT } from './ground.js';
+import { WET } from '../core/glsl.js';
 
 /**
  * Sky, light and the four "moods" of the city — Everyday, Margazhi dawn, Pongal morning,
@@ -15,24 +18,29 @@ import { cow, haystack } from '../interior/props.js';
 
 export const MODES = {
   everyday: {
-    sky: ['#9fc0dc', '#e9dccb', '#cdbda4'], sun: '#fff0d8', sunI: 2.6, sunDir: [-0.55, 0.62, 0.42], hemi: 0.95, hemiSky: '#dfe8ff', hemiGround: '#6b5a48',
-    fog: '#e3d8c6', fogD: 0.00019, exposure: 1.0, night: 0, lit: 0.0, bloom: [0.12, 0.9, 0.4], stars: 0, festive: 0, water: 0,
+    sky: ['#2f6fb4', '#a9c8dc', '#7f8078'], sun: '#ffe2b8', sunI: 5.2, sunDir: [-0.62, 0.52, 0.42], hemi: 0.35, hemiSky: '#cfe0f5', hemiGround: '#8a7458', env: 0.85,
+    fog: '#b7cbd6', fogD: 0.00016, exposure: 0.92, night: 0, lit: 0.0, bloom: [0.16, 0.92, 0.5], stars: 0, festive: 0, water: 0, vol: 0.7, shaft: 0.35, cloud: 0.42,
     caption: null,
   },
+  monsoon: {
+    sky: ['#4d6680', '#aebcc4', '#5a6368'], sun: '#e6edf2', sunI: 2.6, sunDir: [-0.5, 0.45, 0.4], hemi: 0.8, hemiSky: '#b9cbd8', hemiGround: '#5a6058', env: 0.8,
+    fog: '#9fb0b9', fogD: 0.0005, exposure: 1.0, night: 0.25, lit: 0.2, bloom: [0.3, 0.9, 0.6], stars: 0, festive: 0, water: 0.2, vol: 1.0, shaft: 0.3, cloud: 0.85,
+    caption: { ta: 'வடகிழக்குப் பருவமழை', en: 'October to December, the northeast monsoon brings the city most of its rain.' },
+  },
   margazhi: {
-    sky: ['#2b3a66', '#e7b7a8', '#5c5a73'], sun: '#ffc0a0', sunI: 1.25, sunDir: [0.7, 0.16, -0.25], hemi: 0.85, hemiSky: '#b4c0ea', hemiGround: '#4a4260',
-    fog: '#a9a6bd', fogD: 0.00048, exposure: 1.05, night: 0.55, lit: 0.14, bloom: [0.35, 0.92, 0.45], stars: 0.35, festive: 0, water: 0.4,
-    caption: { ta: 'மார்கழித் திங்கள்…', en: 'Margazhi, before sunrise — the month of dawn kolams and street bhajans.' },
+    sky: ['#35508a', '#dcb3a6', '#50506a'], sun: '#ffb187', sunI: 3.4, sunDir: [0.78, 0.15, -0.28], hemi: 0.4, hemiSky: '#a9b8e6', hemiGround: '#4a4260', env: 0.8,
+    fog: '#a7a0b8', fogD: 0.00062, exposure: 0.98, night: 0.5, lit: 0.16, bloom: [0.34, 0.9, 0.55], stars: 0.25, festive: 0, water: 0.4, vol: 1.3, shaft: 0.9, cloud: 0.4,
+    caption: { ta: 'மார்கழித் திங்கள்…', en: 'Margazhi, before sunrise: the month of dawn kolams and street bhajans.' },
   },
   pongal: {
-    sky: ['#7fb2da', '#f6d39a', '#d8b98c'], sun: '#ffd79a', sunI: 3.0, sunDir: [0.75, 0.32, 0.1], hemi: 0.9, hemiSky: '#f3e3c4', hemiGround: '#7a5a3a',
-    fog: '#f0d9b0', fogD: 0.00022, exposure: 1.04, night: 0, lit: 0, bloom: [0.18, 0.88, 0.4], stars: 0, festive: 0, water: 0,
-    caption: { ta: 'பொங்கலோ பொங்கல்!', en: 'Thai Pongal morning — pots boiling over at every door, sugarcane and colour.' },
+    sky: ['#3f80be', '#dfd6c4', '#8c8a82'], sun: '#ffdcae', sunI: 5.8, sunDir: [0.78, 0.29, 0.12], hemi: 0.35, hemiSky: '#d9e2ec', hemiGround: '#6e6254', env: 0.8,
+    fog: '#cbc9c0', fogD: 0.00018, exposure: 0.9, night: 0, lit: 0, bloom: [0.24, 0.9, 0.55], stars: 0, festive: 0, water: 0, vol: 1.2, shaft: 0.85, cloud: 0.36,
+    caption: { ta: 'பொங்கலோ பொங்கல்!', en: 'Thai Pongal morning: pots boiling over at every door, sugarcane and colour.' },
   },
   deepavali: {
-    sky: ['#0b0f2a', '#3a2b56', '#140f1f'], sun: '#8fa2ff', sunI: 0.45, sunDir: [0.3, 0.7, 0.4], hemi: 0.55, hemiSky: '#4a4f8f', hemiGround: '#1d1520',
-    fog: '#1c1830', fogD: 0.00032, exposure: 1.0, night: 1, lit: 0.3, bloom: [0.7, 0.9, 0.45], stars: 1, festive: 1, water: 1,
-    caption: { ta: 'தீபாவளி நல்வாழ்த்துகள்', en: 'Deepavali night — lamps at the doors, lights on the terraces, crackers over the open grounds.' },
+    sky: ['#0a1330', '#2a3358', '#10131f'], sun: '#9fb6f2', sunI: 1.15, sunDir: [0.42, 0.5, 0.5], hemi: 0.75, hemiSky: '#4d62a8', hemiGround: '#2a1c18', env: 0.9,
+    fog: '#171b30', fogD: 0.00026, exposure: 1.35, night: 1, lit: 0.42, bloom: [0.55, 0.82, 0.6], stars: 1, festive: 1, water: 1, vol: 0.5, shaft: 0.3, cloud: 0.25,
+    caption: { ta: 'தீபாவளி நல்வாழ்த்துகள்', en: 'Deepavali night: lamps at the doors, lights on the terraces, crackers over the open grounds.' },
   },
 };
 
@@ -41,53 +49,26 @@ export const TIMES = {
   dawn: { ...MODES.margazhi, label: 'Dawn', ta: 'விடியல்' },
   morning: { ...MODES.everyday, label: 'Morning', ta: 'காலை' },
   noon: {
-    label: 'Summer noon', ta: 'நண்பகல்',
-    sky: ['#86b4dc', '#f1ead8', '#d9cbb0'], sun: '#fffaf0', sunI: 3.4, sunDir: [-0.15, 0.95, 0.2], hemi: 1.05, hemiSky: '#e9f0ff', hemiGround: '#8a7458',
-    fog: '#efe4cf', fogD: 0.00026, exposure: 1.02, night: 0, lit: 0, bloom: [0.1, 0.92, 0.4], stars: 0, festive: 0, water: 0,
+    label: 'Noon', ta: 'நண்பகல்',
+    sky: ['#2a6cb8', '#b9d2de', '#8f8a78'], sun: '#fff3dc', sunI: 6.0, sunDir: [-0.2, 0.93, 0.28], hemi: 0.4, hemiSky: '#e2ecfa', hemiGround: '#9a8260', env: 0.85,
+    fog: '#c6d0d0', fogD: 0.0002, exposure: 0.86, night: 0, lit: 0, bloom: [0.14, 0.94, 0.45], stars: 0, festive: 0, water: 0, vol: 0.4, shaft: 0.1, cloud: 0.3,
   },
-  golden: { ...MODES.pongal, label: 'Golden morning', ta: 'பொன் காலை' },
+  overcast: { ...MODES.monsoon, label: 'Overcast', ta: 'மேகமூட்டம்' },
+  golden: { ...MODES.pongal, label: 'Sunrise', ta: 'பொன் காலை' },
   evening: {
     label: 'Evening', ta: 'மாலை',
-    sky: ['#4a5d92', '#f2a66a', '#7a5a52'], sun: '#ff9a52', sunI: 2.0, sunDir: [-0.8, 0.12, 0.35], hemi: 0.75, hemiSky: '#d9b9b0', hemiGround: '#4c3a34',
-    fog: '#d9a98a', fogD: 0.00028, exposure: 1.05, night: 0.45, lit: 0.22, bloom: [0.3, 0.9, 0.45], stars: 0.1, festive: 0, water: 0.45,
+    sky: ['#3d66a6', '#d3c0b6', '#5c6070'], sun: '#ffd0a4', sunI: 5.0, sunDir: [-0.82, 0.2, 0.35], hemi: 0.75, hemiSky: '#9db6e6', hemiGround: '#55504e', env: 0.8,
+    fog: '#aeadb2', fogD: 0.0003, exposure: 0.98, night: 0.42, lit: 0.22, bloom: [0.32, 0.88, 0.6], stars: 0.05, festive: 0, water: 0.35, vol: 1.3, shaft: 0.95, cloud: 0.46,
   },
-  night: { ...MODES.deepavali, festive: 0, lit: 0.26, label: 'Night', ta: 'இரவு' },
+  night: { ...MODES.deepavali, festive: 0, lit: 0.4, label: 'Night', ta: 'இரவு' },
 };
-export const FESTIVAL_TIME = { everyday: 'morning', margazhi: 'dawn', pongal: 'golden', deepavali: 'night' };
+export const FESTIVAL_TIME = { everyday: 'morning', monsoon: 'overcast', margazhi: 'dawn', pongal: 'golden', deepavali: 'night' };
 export const WEATHERS = {
   clear: { label: 'Clear', ta: 'தெளிவு' },
   haze: { label: 'Summer haze', ta: 'வெயில்' },
   rain: { label: 'Monsoon rain', ta: 'மழை' },
   storm: { label: 'Thunderstorm', ta: 'இடிமழை' },
 };
-
-function makeSky() {
-  const geo = new THREE.SphereGeometry(5000, 32, 16);
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, stars: { value: 0 }, time: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
-    fragmentShader: /* glsl */ `uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sunDir; uniform vec3 sunCol; uniform float stars; uniform float time; varying vec3 vD;
-      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
-      void main(){
-        float y = vD.y;
-        vec3 c = y > 0.0 ? mix(mid, top, pow(smoothstep(0.0, 0.6, y), 0.8)) : mix(mid, bot, smoothstep(0.0, -0.25, y));
-        float sd = max(dot(normalize(vD), normalize(sunDir)), 0.0);
-        c += sunCol * (pow(sd, 400.0) * 1.2 + pow(sd, 8.0) * 0.25);
-        if (stars > 0.0 && y > 0.05) {
-          vec3 p = floor(vD * 420.0);
-          float s = step(0.9975, h(p)) * (0.6 + 0.4 * sin(time * 2.0 + h(p + 1.0) * 30.0));
-          c += vec3(s) * stars * smoothstep(0.05, 0.35, y);
-        }
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const m = new THREE.Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = -1;
-  return m;
-}
 
 /** doorstep points: building edge nearest a residential lane, pushed out onto the street */
 export function computeDoorsteps(city, centers, perCenter = 90) {
@@ -131,9 +112,10 @@ export class Environment {
   constructor(engine, city, { buildings, nature, ground, doorsteps, houses }) {
     this.e = engine; this.city = city; this.buildings = buildings; this.nature = nature; this.ground = ground;
     this.mode = 'everyday'; this.time = 'morning'; this.weather = 'clear'; this.wet = 0;
-    this.sky = makeSky();
+    this.skyDome = new Sky(engine);
+    this.sky = this.skyDome.mesh;
     engine.scene.add(this.sky);
-    engine.scene.fog = new THREE.FogExp2('#e3d8c6', 0.00019);
+    engine.scene.fog = new THREE.FogExp2('#b7cbd6', 0);
     this.params = { ...this.paramsFrom(MODES.everyday), wet: 0 };
     this.apply(this.params);
     this.uReveal = { value: 0 };
@@ -154,7 +136,7 @@ export class Environment {
     ];
     this.daily.add(this.kolamDecals(dailySpots, ['sikku-5-diamond', 'sikku-3', 'pulli-star', 'deepa'], 2.3, this.daily, 0.9));
     engine.scene.add(this.daily);
-    engine.onUpdate((dt, t) => { this.uTime.value = t; this.sky.material.uniforms.time.value = t; if (this.decor.pongal.visible) this.animated?.forEach((c) => c.userData.animate(t)); });
+    engine.onUpdate((dt, t) => { this.uTime.value = t; if (this.decor.pongal.visible) this.animated?.forEach((c) => c.userData.animate(t)); });
   }
 
   paramsFrom(m) {
@@ -162,39 +144,45 @@ export class Environment {
     return {
       skyT: c(m.sky[0]), skyM: c(m.sky[1]), skyB: c(m.sky[2]), sun: c(m.sun), sunI: m.sunI, sunDir: new THREE.Vector3(...m.sunDir).normalize(),
       hemi: m.hemi, hemiSky: c(m.hemiSky), hemiGround: c(m.hemiGround), fog: c(m.fog), fogD: m.fogD, exposure: m.exposure,
-      night: m.night, lit: m.lit, stars: m.stars, festive: m.festive, water: m.water,
+      night: m.night, lit: m.lit, stars: m.stars, festive: m.festive, water: m.water, env: m.env ?? 0.8, vol: m.vol ?? 1, shaft: m.shaft ?? 0.5, cloud: m.cloud ?? 0.3, dark: 0,
     };
   }
 
   apply(p) {
-    const e = this.e, u = this.sky.material.uniforms;
+    const e = this.e, u = this.skyDome.u, wet = p.wet || 0;
     u.top.value.copy(p.skyT); u.mid.value.copy(p.skyM); u.bot.value.copy(p.skyB); u.sunDir.value.copy(p.sunDir); u.sunCol.value.copy(p.sun); u.stars.value = p.stars;
+    u.cover.value = p.cloud; u.dark.value = p.dark; u.sunGain.value = Math.min(1.25, p.sunI / 4);
+    this.skyDome.dirty = true;
     e.sun.color.copy(p.sun); e.sun.intensity = p.sunI; e.sunDir.copy(p.sunDir);
     e.hemi.intensity = p.hemi; e.hemi.color.copy(p.hemiSky); e.hemi.groundColor.copy(p.hemiGround);
-    e.scene.fog.color.copy(p.fog); e.scene.fog.density = p.fogD;
     e.renderer.toneMappingExposure = p.exposure;
-    e.scene.environmentIntensity = 0.22 * (1 - 0.75 * p.night) * (1 - 0.55 * (p.wet || 0));
+    e.scene.environmentIntensity = p.env;
+    e.scene.fog.color.copy(p.fog);
+    if (e.city) { // the haze is composited from depth, with sunlight marched through it
+      const c = e.city.mat.uniforms;
+      e.scene.fog.density = 0;
+      c.uFog.value.copy(p.fog); c.uFogD.value = p.fogD; c.uVol.value = p.vol * (1 - wet * 0.8); c.uShaft.value = p.shaft * (1 - wet);
+      c.uSunCol.value.copy(p.sun).multiplyScalar(Math.min(1.2, p.sunI / 4.2)); c.uSkyUp.value.copy(p.skyT); c.uSkyMid.value.copy(p.skyM);
+      e.rainPass.uniforms.uNight.value = p.night;
+    } else { if (this.fogD === undefined) e.onUpdate(() => { e.scene.fog.density = Math.min(this.fogD * 1.4, 0.0011) / (1 + Math.max(0, e.camera.position.y - 60) / 260); }); this.fogD = p.fogD; }
     const bu = this.buildings.material.userData.uniforms;
     bu.uNight.value = p.night; bu.uLit.value = p.lit; bu.uFestive.value = p.festive;
-    this.nature.setNight(p.night);
+    this.nature.setNight(p.night); ROAD_NIGHT.value = p.night;
     this.streetLife?.setNight(p.night);
-    const w = this.ground.water.uniforms; w.uNight.value = p.water; w.uSky.value.copy(p.skyM).lerp(p.skyT, 0.3);
-    // wet streets: darker, glossier asphalt and ground in the rain
-    const wet = p.wet || 0;
-    const rm = this.ground.roadMat; rm.roughness = 0.92 - wet * 0.62; rm.metalness = wet * 0.35; rm.color.set('#56534f').multiplyScalar(1 - wet * 0.35);
-    this.ground.groundMat.color.set('#cbbda3').multiplyScalar(1 - wet * 0.22); this.ground.groundMat.roughness = 0.95 - wet * 0.4;
-    this.buildings.material.roughness = 0.88 - wet * 0.3;
+    this.traffic?.setNight(p.night);
+    this.air?.set(p);
+    const w = this.ground.water.uniforms; w.uNight.value = p.water; w.uSky.value.copy(p.skyM).lerp(p.skyT, 0.35); w.uSunDir.value.copy(p.sunDir); w.uSunCol.value.copy(p.sun).multiplyScalar(p.sunI * 0.25);
+    WET.value = wet; // every weathered surface, road and puddle reads this
     document.body.dataset.mode = this.mode;
   }
 
   /** a lightning strike: sky + hemisphere flash; returns distance for thunder delay */
   lightning() {
-    const e = this.e, base = e.hemi.intensity, skyT = this.sky.material.uniforms.top.value.clone();
+    const e = this.e, base = e.hemi.intensity;
     const flash = { k: 1 };
     gsap.fromTo(flash, { k: 1 }, { k: 0, duration: 0.55, ease: 'expo.out', onUpdate: () => {
       e.hemi.intensity = base + flash.k * 2.2;
-      this.sky.material.uniforms.top.value.copy(skyT).lerp(new THREE.Color('#dfe6ff'), flash.k * 0.8);
-    }, onComplete: () => { e.hemi.intensity = this.params.hemi; this.sky.material.uniforms.top.value.copy(this.params.skyT); } });
+    }, onComplete: () => { e.hemi.intensity = this.params.hemi; } });
     if (Math.random() < 0.5) setTimeout(() => gsap.fromTo(flash, { k: 0.7 }, { k: 0, duration: 0.3, onUpdate: () => { e.hemi.intensity = this.params.hemi + flash.k * 3; } }), 140);
     return 200 + Math.random() * 1600;
   }
@@ -205,20 +193,22 @@ export class Environment {
     const p = this.paramsFrom({ ...tm, festive: this.mode === 'deepavali' ? 1 : 0, lit: this.mode === 'deepavali' && tm.night > 0.5 ? 0.3 : tm.lit });
     const w = this.weather;
     if (w === 'haze') {
-      p.fog.lerp(new THREE.Color('#e9d2a8'), 0.6); p.fogD *= 2.6; p.skyM.lerp(new THREE.Color('#f0dcb4'), 0.5); p.skyT.lerp(new THREE.Color('#c9cfc9'), 0.35);
-      p.sun.lerp(new THREE.Color('#ffe2b0'), 0.4); p.exposure += 0.04;
+      p.fog.lerp(new THREE.Color('#dcc090'), 0.6); p.fogD *= 3.4; p.skyM.lerp(new THREE.Color('#e6cfa0'), 0.6); p.skyT.lerp(new THREE.Color('#a9b3b0'), 0.55);
+      p.sun.lerp(new THREE.Color('#ffd9a0'), 0.4); p.cloud = 0.2; p.vol = 1.4; p.shaft = Math.max(p.shaft, 0.5);
     } else if (w === 'rain' || w === 'storm') {
-      const storm = w === 'storm';
-      const grey = new THREE.Color(storm ? '#3c434e' : '#6f7884');
-      const k = storm ? 0.85 : 0.68;
-      p.skyT.lerp(grey, k); p.skyM.lerp(grey.clone().multiplyScalar(1.15), k); p.skyB.lerp(grey, k);
-      p.fog.lerp(grey.clone().multiplyScalar(storm ? 0.85 : 1.0), 0.85); p.fogD *= storm ? 2.0 : 1.7;
-      p.sunI *= storm ? 0.1 : 0.2; p.hemi *= storm ? 0.42 : 0.6; p.exposure -= storm ? 0.12 : 0.06; p.hemiSky.lerp(new THREE.Color('#aab4c2'), 0.6);
-      p.night = Math.max(p.night, storm ? 0.45 : 0.25); p.lit = Math.max(p.lit, storm ? 0.3 : 0.18); p.water = Math.max(p.water, 0.2); p.stars = 0;
+      const storm = w === 'storm', dim = 1 - 0.8 * p.night;
+      const grey = new THREE.Color(storm ? '#39424d' : '#6d7a86').multiplyScalar(0.18 + 0.82 * dim);
+      const k = storm ? 0.93 : 0.86;
+      p.skyT.lerp(grey.clone().multiplyScalar(0.72), k); p.skyM.lerp(grey.clone().multiplyScalar(1.25), k); p.skyB.lerp(grey, k);
+      p.fog.lerp(grey.clone().multiplyScalar(1.05), 0.92); p.fogD = Math.max(p.fogD, 0.00022) * (storm ? 5.2 : 4.2);
+      p.sunI *= storm ? 0.05 : 0.12; p.sun.lerp(new THREE.Color('#cfd8e2'), 0.8); p.hemi *= storm ? 0.8 : 1.1; p.hemiSky.lerp(new THREE.Color('#aab4c2'), 0.7); p.hemiGround.lerp(new THREE.Color('#4a4a4a'), 0.6);
+      p.env = storm ? 1.0 : 1.15; p.exposure += 0.1;
+      p.night = Math.max(p.night, storm ? 0.62 : 0.42); p.lit = Math.max(p.lit, storm ? 0.4 : 0.26); p.water = Math.max(p.water, 0.2); p.stars = 0;
+      p.cloud = 1; p.dark = storm ? 1 : 0.85; p.vol = 0; p.shaft = 0;
     }
-    this.wet = w === 'rain' || w === 'storm' ? (w === 'storm' ? 1 : 0.75) : 0;
+    this.wet = w === 'rain' || w === 'storm' ? (w === 'storm' ? 1 : 0.85) : 0;
     p.wet = this.wet;
-    return { p, bloom: tm.bloom };
+    return { p, bloom: this.wet ? [Math.max(tm.bloom[0], 0.42), 0.8, 0.6] : tm.bloom };
   }
 
   /** animate from current look to the composed target */

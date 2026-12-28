@@ -1,138 +1,113 @@
 <p align="center">
-  <img src="docs/screenshots/header.jpg" alt="Namma Chennai — a living miniature of central Chennai" width="100%">
+  <a href="https://chennai-diorama.pages.dev/"><img src="docs/screenshots/flight.webp" alt="A flight over the 3D model of Chennai, from Chennai Central to the temple tank at Mylapore" width="100%"></a>
 </p>
 
-<h1 align="center">Namma Chennai · நம்ம சென்னை</h1>
+<h1 align="center">நம்ம சென்னை<br>Namma Chennai</h1>
 
 <p align="center">
-  <b>A small piece of Chennai you can walk around in.</b><br>
-  Real streets, a working temple, four festivals, kolams you can draw, and photos that all go through Cloudinary.
-</p>
-
-<p align="center">
-  🥉 <b>3rd place</b> in the Cloudinary <a href="https://cloudinarycreators.com/hackathons/november-mini-hack-2026">November Mini-Hack: Celebrate Where You're From</a>
+  <b>Fly over the real Chennai in your browser, then draw a kolam for a doorstep.</b><br>
+  Built from OpenStreetMap, from the harbour down the Marina to Mylapore and out to the airport.
 </p>
 
 <p align="center">
-  <a href="https://chennai-diorama.pages.dev/"><b>🌐 Open the live city → chennai-diorama.pages.dev</b></a>
+  <a href="https://chennai-diorama.pages.dev/"><b>Open the city</b></a> &nbsp;&nbsp;
+  <a href="https://chennai-diorama.pages.dev/blog/"><b>Read the build story</b></a> &nbsp;&nbsp;
+  <a href="docs/Namma-Chennai-Guide.pdf"><b>Hackathon guide (PDF)</b></a>
 </p>
 
 <p align="center">
-  ✍️ <a href="https://chennai-diorama.pages.dev/blog/"><b>Read the build story</b></a>: why I made it, how Claude Code and I built it, and what Cloudinary does.
+  🥉 3rd place in the Cloudinary <a href="https://cloudinarycreators.com/hackathons/november-mini-hack-2026">November Mini-Hack: Celebrate Where You're From</a>
 </p>
 
-<p align="center">
-  📘 <a href="docs/Namma-Chennai-Guide.pdf"><b>Read the full project guide (PDF)</b></a>: every feature, its cultural meaning, and how Cloudinary powers it, with screenshots from the live site.
-</p>
+A city map tells you where things are. It doesn't tell you what happens on the threshold of a house at five in the morning, or what a temple gate looks like at dusk. This is a map that tries to.
 
-<p align="center">
-  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-r169-111?logo=threedotjs">
-  <img alt="Cloudinary" src="https://img.shields.io/badge/Cloudinary-media%20pipeline-3448C5?logo=cloudinary&logoColor=white">
-  <img alt="OpenStreetMap" src="https://img.shields.io/badge/OpenStreetMap-real%20data-7EBC6F?logo=openstreetmap&logoColor=white">
-  <img alt="Vite" src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white">
-  <img alt="No backend" src="https://img.shields.io/badge/backend-none-c2410c">
-  <a href="https://chennai-diorama.pages.dev/"><img alt="Cloudflare Pages" src="https://img.shields.io/badge/live-Cloudflare%20Pages-F38020?logo=cloudflare&logoColor=white"></a>
-</p>
+You can fly over the city, tap a landmark and read its history with photographs from Wikimedia Commons, step inside a temple or a family courtyard, and change the season: an ordinary day, the monsoon, a Margazhi dawn, Pongal, or Deepavali night. In the Kolam Studio you weave loops into one unbroken line, and Cloudinary turns the result into a postcard you can send.
 
----
-
-A city map tells you where things are. It doesn't tell you what happens on the threshold of a house at five in the morning, or what a temple gate looks like at dusk. We wanted something that does.
-
-So we built about two kilometres of old Chennai around Chennai Central: Park Town, George Town, Periamet and Chintadripet. It's made in 3D from real OpenStreetMap data. You can switch it between an ordinary morning, a Margazhi dawn, Thai Pongal and a Deepavali night. You can walk into a Murugan temple and a few homes, draw a kolam and leave it on a doorstep, turn that kolam into a postcard, and add your own memories of the city.
-
-<p align="center">
-  <img src="docs/screenshots/hero.jpg" alt="Chennai Central, Ripon Building and Victoria Hall in golden light" width="100%">
-  <br><sub>Chennai Central, Victoria Public Hall and the platform sheds, as a miniature in golden-hour light.</sub>
-</p>
-
----
+The PDF guide documents the original hackathon version. The city was rebuilt afterwards, and this page describes the rebuild.
 
 ## A look around
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/temple.jpg" alt="Kandha Kottam temple at dusk"><br><sub><b>Kandha Kottam at dusk.</b> A seven-tier gopuram, kaavi-striped walls and the temple tank next to it.</sub></td>
-    <td width="50%"><img src="docs/screenshots/temple-inside.jpg" alt="Inside the temple courtyard"><br><sub><b>Step inside the temple.</b> The flagstaff, Murugan's peacock, the pillared hall and the sanctum tower.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/deepavali.jpg" alt="Deepavali night with fireworks"><br><sub><b>Deepavali night.</b> Lamps on every threshold and fireworks over the open grounds.</sub></td>
-    <td><img src="docs/screenshots/deepavali-room.jpg" alt="A puja room before dawn on Deepavali"><br><sub><b>Deepavali at 4:30 am.</b> A brass kuthuvilakku, a kolam ringed with agal lamps, and sweets.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/pongal-cattle.jpg" alt="Kangayam cattle for Mattu Pongal"><br><sub><b>Mattu Pongal.</b> Kangayam cattle with painted horns, in a courtyard you can step through day by day.</sub></td>
-    <td><img src="docs/screenshots/storm.jpg" alt="Thunderstorm over Chennai Central"><br><sub><b>Monsoon.</b> The roads go glossy and lightning picks out the tallest things in the city.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/central-story.jpg" alt="Chennai Central story panel"><br><sub><b>Every landmark has a story.</b> Real Wikimedia photographs with the author and licence shown, plus the history.</sub></td>
-    <td><img src="docs/screenshots/fort-story.jpg" alt="Fort St. George story"><br><sub><b>Fort St. George, 1644.</b> Where the city began, told in chapters.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/metro.jpg" alt="Chennai Metro x-ray view"><br><sub><b>Metro x-ray.</b> The real Blue and Green Line tunnels under Central. Lines that aren't built yet are left out.</sub></td>
-    <td><img src="docs/screenshots/streets.jpg" alt="Real shop and hotel names on the street"><br><sub><b>Real names on the street.</b> About a hundred hotels, lodges and shops carry their real OSM names.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/film.jpg" alt="Guided film"><br><sub><b>Watch the film.</b> A two-minute guided showreel in letterbox with Tamil and English subtitles.</sub></td>
-    <td><img src="docs/screenshots/step-inside.jpg" alt="Step inside chooser"><br><sub><b>Four places to walk into</b>, each with numbered markers that explain what you're looking at.</sub></td>
-  </tr>
-</table>
+![Chennai Central, its platforms and the streets of George Town in evening light](docs/screenshots/hero.jpg)
 
-### Kolam Studio → postcard
+| | |
+|---|---|
+| ![Marina Beach with fishing boats, stalls and people](docs/screenshots/marina.jpg)<br>**The Marina.** Waves that break, fishing boats, and people near the water. | ![The Kapaleeshwarar temple and its tank](docs/screenshots/mylapore.jpg)<br>**Mylapore.** The Kapaleeshwarar temple and its tank, where they really are. |
+| ![Napier Bridge over the Cooum](docs/screenshots/napier.jpg)<br>**Napier Bridge**, where the Cooum meets the sea. | ![Aircraft at the terminals of Chennai Airport](docs/screenshots/airport.jpg)<br>**The airport**, from its mapped runways, taxiways and aprons. |
+| ![Autos and cars on a tree-lined road](docs/screenshots/street.jpg)<br>**Street level.** Autos, cars, buses, scooters and people. | ![A bus and cars at night under street lamps](docs/screenshots/street-night.jpg)<br>**The same road at night**, lit by its own lamps. |
+| ![Fireworks over the city on Deepavali](docs/screenshots/deepavali.jpg)<br>**Deepavali night**, with fireworks over the open grounds. | ![Chennai Central in heavy rain](docs/screenshots/monsoon.jpg)<br>**The monsoon.** Roads go wet and start to reflect. |
+| ![A puja room lit by oil lamps](docs/screenshots/in-deepavali.jpg)<br>**Deepavali before dawn.** One of four places to walk into. | ![A tiled courtyard with a pot of pongal on the fire](docs/screenshots/in-pongal.jpg)<br>**A Pongal courtyard**, day by day from Bhogi to Kaanum Pongal. |
+| ![Temple courtyard with a pillared hall and gopuram](docs/screenshots/in-temple.jpg)<br>**Kandha Kottam at dusk.** The deity is not shown, on purpose. | ![A landmark with its story panel open](docs/screenshots/story.jpg)<br>**Every landmark has a story**, with credited photographs. |
+| ![The metro tunnels under Central](docs/screenshots/metro.jpg)<br>**Metro view.** The real Blue and Green Line tunnels. | ![An 1880 photograph beside a recent one](docs/screenshots/then.jpg)<br>**Then and now**, using genuine old photographs. |
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/kolam-studio.jpg" alt="Kolam Studio"><br><sub><b>Kolam Studio.</b> Sikku kolams worked out as mirror curves. It can search for a pattern drawn as one unbroken line.</sub></td>
-    <td width="50%"><img src="docs/screenshots/postcard.jpg" alt="Cloudinary kolam postcard"><br><sub><b>The postcard.</b> One uploaded PNG. The rest of the card, including the Tamil text, the postmark and the border, is Cloudinary transformations.</sub></td>
-  </tr>
-</table>
+### Kolam Studio and postcards
+
+<p align="center"><img src="docs/screenshots/kolam.gif" alt="A kolam being drawn as one unbroken line" width="640"></p>
+
+Every dot starts with its own loop. Drag across the gap between two dots and their loops join. The studio counts the loops you have left, and tells you when you have made one line that comes home to where it started.
+
+| | |
+|---|---|
+| ![The Kolam Studio with a finished diamond kolam](docs/screenshots/studio.jpg) | ![A postcard with a kolam, Tamil lettering and a postmark](docs/screenshots/postcard.jpg) |
 
 ### On a phone
 
 <p align="center">
-  <img src="docs/screenshots/mobile.jpg" alt="Mobile city view" width="260">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/mobile-story.jpg" alt="Mobile story view" width="260">
+  <img src="docs/screenshots/m-home.jpg" alt="The city on a phone" width="240">
+  <img src="docs/screenshots/m-story.jpg" alt="A temple story on a phone" width="240">
+  <img src="docs/screenshots/m-studio.jpg" alt="The Kolam Studio on a phone" width="240">
 </p>
-
----
 
 ## Tech stack
 
 | Layer | Tool | What it does here |
 |---|---|---|
-| 3D engine | **Three.js r169** | Draws the whole city: a custom building shader, instanced trees and traffic, bloom, tilt-shift and a screen-space rain pass. There are no downloaded 3D models. Everything is generated in code. |
-| Animation | **GSAP 3** | Camera flights, festival changes, the film, lightning timing |
+| 3D | **three.js r169** | Draws the whole city. No 3D models are downloaded. Every building, car, person and temple is generated in code. |
+| Animation | **GSAP 3** | Camera flights, season changes, the guided film |
 | Build | **Vite 5** | Dev server and a static production build |
-| Map data | **OpenStreetMap** | 2,449 buildings, 795 roads, railways, the Cooum, metro tunnels and real names, preprocessed into a ~450 KB JSON file by `scripts/build-geo.mjs` |
-| Media | **Cloudinary** | Every image you see, every upload, the postcards, AI tags and the share card (details below) |
-| Archive photos | **Wikimedia Commons** | Openly licensed photographs, credited wherever they appear |
-| Sound | **Web Audio API** | City hum, temple bells, train horns, rain and thunder, all generated in the browser |
-| Screenshots | **Playwright** | `npm run screenshots` captures every image in this README from the real app |
-| Language | **Plain JavaScript (ES modules)** | No framework and no backend. One HTML file. |
+| Map data | **OpenStreetMap** | 220,247 building footprints, streets, railways, rivers, coast, runways and real names, packed into about 2 MB |
+| Media | **Cloudinary** | Photographs, uploads, tags, postcards and the share card |
+| Photographs | **Wikimedia Commons** | Openly licensed, credited wherever they appear |
+| Sound | **Web Audio API** | City hum, temple bells, train horns, rain and thunder, all made in the browser |
+| Type | **Arima** and **Anek** | Tamil and Latin drawn to sit together, self-hosted |
+| Hosting | **Cloudflare Pages** | Static hosting, deployed on every push to `main` |
+| Language | **Plain JavaScript** | No framework and no backend |
 
----
+### How the city is drawn
+
+| Technique | Where |
+|---|---|
+| Instancing by tile, with distance culling and lighter meshes far away | `src/world/scatter.js`, `src/world/crowd.js` |
+| Procedural PBR materials: colour, relief and gloss for wood, stone, clay, plaster and brass, all from noise | `src/core/surface.js`, `src/core/glsl.js` |
+| Interior mapping, so windows have rooms and cars have seats and a driver | `src/world/facade.js`, `src/world/vehicles.js` |
+| Simulated ocean, breaking waves and foam | `src/world/ocean.js`, `src/world/sea.js` |
+| HDR sky with raymarched clouds, which also lights the city | `src/world/sky.js` |
+| Ambient occlusion, contact shadows, bounced light, volumetric sunlight, reflections and motion blur | `src/core/postfx.js` |
+| Light through leaves and skin | `src/world/nature.js`, `src/world/people.js` |
+| Rooms lit by their own surroundings, with soft shadows and a mirrored floor | `src/interior/interior.js` |
+| Resolution that steps down when frames take too long | `src/core/engine.js` |
 
 ## How we use Cloudinary
 
-Cloudinary is how every picture in the app gets delivered. There's no server, so the browser talks to Cloudinary directly, using only a cloud name and an **unsigned** upload preset.
+There is no server. The browser talks to Cloudinary directly, with only a cloud name and an **unsigned** upload preset.
 
 | Feature | Cloudinary feature | How it works | Where |
 |---|---|---|---|
-| **Archive photos** | Fetch delivery + transformations | Wikimedia originals are fetched through Cloudinary and sized for each place they appear: a 96px pin, a thumbnail, a story header, a full-screen view. All use `f_auto,q_auto`, and `g_auto` crops around the subject. | `src/media/cloudinary.js` |
-| **Responsive images** | `srcset` with width transforms | Each preset generates several widths so phones download small files. | `img()` / `srcset()` |
-| **Visitor memories** | Unsigned upload API | Photos, video and audio upload with tags (`namma-chennai`, category, festival, place) and context metadata (caption, story, place, display name). | `upload()` |
-| **Everyone's memories on the map** | Client-side resource list | `/image/list/namma-chennai.json` and `/video/list/…` are read on load, and each memory becomes a pin next to its place. | `listTagged()` |
-| **AI auto-tagging** | Google / Amazon auto-tagging add-on | Tags such as *oil lamp*, *cattle* or *pattern* come back on upload. The app shows them and uses them to file a memory under Deepavali, Pongal or Margazhi when the visitor didn't choose one. | `aiTagsOf()`, `festivalFromTags()` |
-| **Kolam postcards** | Text overlays, padding, rotation, borders | The kolam uploads once as a PNG. `c_pad` makes the 1800×1100 card. Text layers in Hind Madurai (Tamil) and Playfair Display add the greeting and your name. `a_-14` tilts a "CHENNAI · 600 003" postmark, and `bo_16px` adds the gold border. The result is one permanent URL. | `src/media/postcard.js` |
-| **Shared kolams** | Upload + context metadata | A placed kolam carries its pattern data, so other visitors see it drawn on a doorstep in their own city. | `src/kolam/studio.js` |
+| **Archive photos** | Fetch delivery and transformations | Wikimedia originals are fetched through Cloudinary and sized for each place they appear, with `f_auto,q_auto` and `g_auto` crops. | `src/media/cloudinary.js` |
+| **Responsive images** | `srcset` with width transforms | Each preset has several widths, so phones download small files. | `img()`, `srcset()` |
+| **Visitor memories** | Unsigned upload API | Photos, video and audio upload with tags for festival and place, and a caption as context metadata. | `upload()` |
+| **Memories on the map** | Client-side resource list | Tagged uploads are listed on load, and each becomes a pin next to its place. | `listTagged()` |
+| **Auto tagging** | Google or Amazon auto-tagging add-on | Tags such as *oil lamp* or *cattle* file a memory under Deepavali or Pongal when the visitor didn't choose. | `aiTagsOf()`, `festivalFromTags()` |
+| **Kolam postcards** | Padding, text layers, rotation | The kolam uploads once as a PNG. The card, the Tamil and English lettering in Arima Madurai and the tilted postmark are all written in the URL. | `src/media/postcard.js` |
+| **Shared kolams** | Upload and context metadata | A kolam placed on a doorstep carries its pattern, so other visitors see it in their city too. | `src/kolam/studio.js` |
 | **Video** | Video delivery | Automatic format and quality, with a generated poster frame. | `src/media/cloudinary.js` |
-| **Share card (Open Graph)** | Crop, `e_gradient_fade`, text layers | A render of the city is cropped to 1200×630, faded to indigo on the left, and titled in Tamil and English. | `index.html` |
-| **Graceful fallback** | — | At startup the app checks whether fetch delivery is allowed. If it isn't, photos load straight from Wikimedia and nothing breaks. | `probeFetch()` |
+| **Share card** | Fetch, `c_fill`, `c_pad`, text layers | A render of the city, titled in Tamil and English by the URL in the Open Graph tags. | `index.html` |
+| **Fallback** | None needed | If fetch delivery is blocked on an account, photos load straight from Wikimedia and nothing breaks. | `probeFetch()` |
 
 ### Setting it up
 
 1. **Cloud name.** It's at the top left of your Cloudinary dashboard.
-2. **Unsigned upload preset.** Settings → Upload → Upload presets → Add. Set *Signing mode* to **Unsigned**.
-3. **Allow the resource list.** Settings → Security → untick **Resource list** under restricted media types.
+2. **Unsigned upload preset.** Settings, then Upload, then Upload presets, then Add. Set *Signing mode* to **Unsigned**.
+3. **Allow the resource list.** Settings, then Security, then untick **Resource list** under restricted media types.
 4. **Allow fetched URLs.** On the same page, untick **Fetched URL**. You can also limit fetch to `upload.wikimedia.org` and `commons.wikimedia.org`.
 5. **AI auto-tagging (optional).** Register Google Automatic Image Tagging or Amazon Rekognition under Add-ons, then enable it in your upload preset with a confidence threshold of about 0.6.
 6. **Add the values:**
@@ -143,10 +118,10 @@ cp .env.example .env.local
 
 ```ini
 # .env.example
-# Your Cloudinary cloud name (Dashboard → top-left)
+# Your Cloudinary cloud name (Dashboard, then top left)
 VITE_CLOUDINARY_CLOUD_NAME=
 
-# An UNSIGNED upload preset (Settings → Upload → Upload presets)
+# An UNSIGNED upload preset (Settings, then Upload, then Upload presets)
 VITE_CLOUDINARY_UPLOAD_PRESET=
 
 # Folder uploads land in (optional)
@@ -155,9 +130,7 @@ VITE_CLOUDINARY_FOLDER=namma-chennai
 
 > **Never put your API key or API secret here.** Anything starting with `VITE_` is bundled into browser code. The app is designed so it never needs them.
 
-The app works without Cloudinary too. Photos fall back to Wikimedia, and the upload button explains why it's off. You can also paste a cloud name and preset under Menu → Cloudinary settings to try it in your own browser.
-
----
+The app works without Cloudinary too. Photos come straight from Wikimedia, and the upload button explains why it is off.
 
 ## Running it
 
@@ -168,19 +141,17 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first load takes a few seconds while the city is assembled in your browser.
+Then open http://localhost:5173.
 
 ```bash
 npm run build         # static site in dist/
 npm run preview       # serve dist/ locally
-npm run screenshots   # re-capture the README images (needs Google Chrome)
+npm run screenshots   # capture the images above from a build (needs Google Chrome)
 ```
 
-Deep links: [`/#place=central`](https://chennai-diorama.pages.dev/#place=central), [`/#place=kandhakottam`](https://chennai-diorama.pages.dev/#place=kandhakottam), [`/#place=home-pongal`](https://chennai-diorama.pages.dev/#place=home-pongal), [`/#studio`](https://chennai-diorama.pages.dev/#studio).
+Deep links: [Central](https://chennai-diorama.pages.dev/#place=central), [Kapaleeshwarar](https://chennai-diorama.pages.dev/#place=kapaleeshwarar), [Marina](https://chennai-diorama.pages.dev/#place=marina), [the airport](https://chennai-diorama.pages.dev/#place=airport), [Kolam Studio](https://chennai-diorama.pages.dev/#studio).
 
-### Deploying (Cloudflare Pages)
-
-The live site runs on **Cloudflare Pages**, connected to this repo, and every push to `main` redeploys.
+### Deploying on Cloudflare Pages
 
 | Setting | Value |
 |---|---|
@@ -188,94 +159,49 @@ The live site runs on **Cloudflare Pages**, connected to this repo, and every pu
 | Output directory | `dist` |
 | Environment variables | `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, `VITE_CLOUDINARY_FOLDER`, `NODE_VERSION=20` |
 
-`VITE_` values are baked in at build time, so redeploy after changing them. `public/_headers` sets long caching for hashed assets.
+`VITE_` values are baked in at build time, so redeploy after changing them.
 
-### SEO and AI discovery
+### Search and AI discovery
 
 | File | Purpose |
 |---|---|
-| `index.html` | Title, description, canonical URL, Open Graph and Twitter cards (Cloudinary-made image), JSON-LD `WebApplication` |
-| [`/robots.txt`](https://chennai-diorama.pages.dev/robots.txt) | Allows all crawlers, points to the sitemap |
-| [`/sitemap.xml`](https://chennai-diorama.pages.dev/sitemap.xml) | The page, its share image and the llms files |
-| [`/llms.txt`](https://chennai-diorama.pages.dev/llms.txt) | A short, honest summary for AI assistants: what's real, what's stylised |
-| [`/llms-full.txt`](https://chennai-diorama.pages.dev/llms-full.txt) | Every story in the app as plain text, generated from `src/content/places.js` by `scripts/build-llms.mjs` on every build |
-
----
-
-## What's in it
-
-**The city.** Real streets and building footprints. One shader adds floors, windows, rolling shutters, lit windows at night and black water tanks on the terraces. Blocks that OSM hasn't mapped yet are filled with plain low-rise houses, and those are labelled as estimated.
-
-**Landmarks.** Chennai Central, Ripon Building, Victoria Public Hall, Southern Railway HQ, Fort St. George and **Kandha Kottam**. The temple is the centrepiece: a seven-tier gopuram with rows of tiny shrines, a lamp pillar, a flagstaff, the peacock, a pillared hall, its real tank, and flower stalls outside the gate.
-
-**The street.** Shop boards in Tamil and English suited to each neighbourhood, about a hundred real business names, blue Corporation street boards, autos and buses driving on the left, and suburban EMUs pulling into Central.
-
-**Festivals.**
-- **Everyday:** a small white kolam at many doorsteps.
-- **Margazhi:** large kolams at dawn.
-- **Pongal:** pots, sugarcane, thoranams and decorated cattle.
-- **Deepavali:** lamps, star lanterns, ground crackers and fireworks.
-
-**Time and weather.** Six times of day, from dawn to night. The weather can be clear, haze, monsoon rain or a thunderstorm. In a storm, lightning strikes the tallest buildings and the thunder arrives late after each flash.
-
-**Step inside.**
-- **The temple at dusk.** The deity isn't shown, on purpose.
-- **A puja room before dawn on Deepavali.**
-- **A Pongal courtyard.** You can step through all four days, from Bhogi to Kaanum Pongal.
-- **A thinnai doorstep.** A kolam draws itself on the washed threshold.
-
-**Kolam Studio.**
-- **Mirror-curve sikku kolams,** with a search that finds a pattern drawn as one unbroken line.
-- **Drawing tools:** freehand and dot-to-dot, with symmetry tools.
-- **Presets:** 13, each labelled honestly as a traditional form or our own design.
-- **Playback** of how the kolam is drawn.
-- **Export** as PNG or SVG.
-- **Place it on a doorstep** in the city.
-- **Postcards**, made by Cloudinary.
-
-**The film.** A two-minute guided tour across all of it. You can skip a shot or leave at any time.
-
-**And more.** Guided journeys and Then & Now photo pairs. An atlas of places beyond the map. Search across everything. A browser-made soundscape, keyboard controls, a reduced-motion setting and a full mobile layout.
-
----
+| `index.html` | Title, description, canonical URL, Open Graph and Twitter cards, JSON-LD |
+| [`robots.txt`](https://chennai-diorama.pages.dev/robots.txt), [`sitemap.xml`](https://chennai-diorama.pages.dev/sitemap.xml) | Open to all crawlers |
+| [`llms.txt`](https://chennai-diorama.pages.dev/llms.txt) | A short, honest summary for AI assistants |
+| [`llms-full.txt`](https://chennai-diorama.pages.dev/llms-full.txt) | Every story as plain text, regenerated on each build |
 
 ## What's real and what isn't
 
-We cared about this, so here it is plainly.
-
-- **Real:** street layout, building footprints, railway, river, canal, temple tanks, metro tunnels and entrances, and the names of buildings, shops and streets. Taken from OpenStreetMap in November 2026.
-- **Estimated:** building heights where OSM has none, and the infill houses (labelled).
-- **Stylised:** every landmark. Each one follows the real building's character, not its measurements.
-- **Illustrative:** the family homes. Their stories are composites, and each one is marked as such. No real family or address is shown.
-- **Left out on purpose:** the deity in the sanctum, the proposed high-speed rail station, and metro lines that aren't built yet.
+- **Real:** streets, building footprints, railways, rivers, coast, runways, metro tunnels, and the names of buildings, shops and streets. From OpenStreetMap, 2026.
+- **Estimated:** most building heights, and about 199,000 plain low houses on streets where no buildings are mapped yet.
+- **Stylised:** every landmark. Each follows its outline and photographs, not a survey.
+- **Painted:** façade, brick, ground and foliage textures are AI-generated images, not photographs of the real walls.
+- **Illustrative:** the family homes. Their stories are composites and are marked as such.
+- **Left out on purpose:** the deity in the sanctum, and metro lines that aren't built yet.
 - **Privacy:** memories attach only to public places, never to houses.
-
----
 
 ## Project layout
 
 ```
-index.html              page, UI markup, SEO and Open Graph tags
-public/                 robots.txt, sitemap.xml, llms.txt, _headers, og.jpg, city data
+index.html            page markup, SEO and Open Graph tags
+public/               packed city data, textures, fonts, blog, llms.txt, robots, sitemap, 404
 src/
-  main.js               boots everything and wires the UI
-  core/                 renderer, camera, post-processing
-  world/                city, landmarks, temple, metro, traffic, weather, festivals, signs
-  interior/             the step-inside scenes
-  kolam/                kolam engine, presets, studio
-  content/              places, stories, tours, media registry
-  media/                Cloudinary delivery, uploads, postcards
-  audio/                the soundscape
-  ui/                   story panel, pins, search, modals, film
+  main.js             starts everything and wires the interface
+  core/               renderer, post-processing, materials, textures
+  world/              city, region, coast, airport, vehicles, trains, people, temples, sky, sea, weather
+  interior/           the rooms you can step into
+  kolam/              kolam engine, patterns, studio
+  content/            places, stories, tours, photo registry
+  media/              Cloudinary delivery, uploads, postcards
+  audio/              the soundscape
+  ui/                 icons, story panel, search, menus, film
 scripts/
-  build-geo.mjs         OSM extract → public/data/city.json
-  build-llms.mjs        stories → public/llms-full.txt (runs before every build)
-  screenshots.mjs       Playwright capture for this README
-  doc-shots.mjs         Playwright capture of the live site for the PDF guide
-  build-guide.mjs       docs/guide/guide.html → docs/Namma-Chennai-Guide.pdf
+  build-region.mjs    OpenStreetMap extract to packed city data
+  build-geo.mjs       the detailed centre
+  build-textures.py   source paintings to tiling textures
+  build-llms.mjs      stories to llms-full.txt
+  screenshots.mjs     images for this page
 ```
-
----
 
 ## Developer
 
@@ -287,9 +213,9 @@ scripts/
     <td>
       <b>Prodhosh VS</b><br>
       Designed and built Namma Chennai.<br><br>
-      🌐 <a href="https://prodhosh.me">prodhosh.me</a> &nbsp;·&nbsp;
-      💼 <a href="https://www.linkedin.com/in/prodhoshvs">linkedin.com/in/prodhoshvs</a> &nbsp;·&nbsp;
-      🐙 <a href="https://github.com/prodhosh">github.com/prodhosh</a>
+      <a href="https://prodhosh.me">prodhosh.me</a><br>
+      <a href="https://www.linkedin.com/in/prodhoshvs">linkedin.com/in/prodhoshvs</a><br>
+      <a href="https://github.com/prodhosh">github.com/prodhosh</a>
     </td>
   </tr>
 </table>
@@ -300,6 +226,6 @@ scripts/
 
 - Map data © OpenStreetMap contributors, under the Open Database License.
 - Photographs from Wikimedia Commons, each credited where it appears. The full list is in `src/content/media.js`.
-- Fonts under the SIL Open Font License.
+- Arima and Anek, under the SIL Open Font License.
 
-<p align="center"><i>யாதும் ஊரே யாவரும் கேளிர்</i><br><sub>Every town is our town, everyone our kin. (Kaniyan Pungundranar, Purananuru 192)</sub></p>
+<p align="center"><i>யாதும் ஊரே யாவரும் கேளிர்</i><br><sub>Every town is our town, everyone our kin. Kaniyan Pungundranar, Purananuru 192</sub></p>

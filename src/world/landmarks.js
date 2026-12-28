@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { centroid, inPoly, nearestOnLine, bboxOf } from './geo.js';
 import { hash } from '../core/state.js';
+import { weathered } from '../core/glsl.js';
+import { bayMaterial } from '../core/textures.js';
 
 /**
  * Hand-authored procedural landmarks. Each is a STYLISED RECONSTRUCTION built from
@@ -39,52 +41,7 @@ function archWindow(ctx, x, y, w, h, frame, glass, round = true) {
   ctx.fillStyle = frame; ctx.fillRect(x + r - 1.5, y + r * 0.6, 3, h - r * 0.6);
 }
 
-/** Chennai Central / SR HQ: red brick, white string courses, arched openings. One bay × one storey */
-function brickBayTex(variant = 'central') {
-  return canvasTex('brick-' + variant, 256, 384, (ctx, w, h) => {
-    const brick = variant === 'victoria' ? '#a24a36' : '#a8402e';
-    ctx.fillStyle = brick; ctx.fillRect(0, 0, w, h);
-    // brick coursing
-    ctx.globalAlpha = 0.09; ctx.fillStyle = '#000';
-    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 1);
-    ctx.globalAlpha = 1;
-    const white = '#eee4d2';
-    // string course + cornice at top of storey
-    ctx.fillStyle = white; ctx.fillRect(0, 0, w, 16); ctx.fillRect(0, 26, w, 5);
-    for (let x = 4; x < w; x += 14) ctx.fillRect(x, 16, 7, 7); // dentils
-    // sill band
-    ctx.fillRect(0, h - 70, w, 6);
-    // arched window with white voussoirs
-    archWindow(ctx, 70, 96, 116, 210, white, '#3b3a3c');
-    // polychrome voussoir stripes over the arch
-    ctx.strokeStyle = brick; ctx.lineWidth = 3;
-    for (let a = 0; a <= 12; a++) {
-      const t = Math.PI + (a / 12) * Math.PI;
-      ctx.beginPath(); ctx.moveTo(128 + Math.cos(t) * 58, 154 + Math.sin(t) * 58); ctx.lineTo(128 + Math.cos(t) * 64, 154 + Math.sin(t) * 64); ctx.stroke();
-    }
-    // pilasters
-    ctx.fillStyle = '#9a3a2a'; ctx.fillRect(0, 30, 12, h - 30); ctx.fillRect(w - 12, 30, 12, h - 30);
-  });
-}
 
-/** Ripon Building: white neo-classical — paired columns between arched windows */
-function riponBayTex() {
-  return canvasTex('ripon', 256, 384, (ctx, w, h) => {
-    ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e2ddd2'; ctx.fillRect(0, 0, w, 22); ctx.fillRect(0, h - 40, w, 40);
-    for (let x = 6; x < w; x += 16) { ctx.fillStyle = '#d6d0c4'; ctx.fillRect(x, 22, 8, 6); }
-    // deep shadowed verandah behind columns
-    ctx.fillStyle = '#9fa3a6'; ctx.fillRect(34, 60, w - 68, h - 110);
-    archWindow(ctx, 70, 92, 116, 200, '#f4f1ea', '#41484d');
-    // paired columns with capitals
-    for (const cx of [18, 38, w - 38, w - 18]) {
-      ctx.fillStyle = '#fbfaf6'; ctx.fillRect(cx - 7, 44, 14, h - 90);
-      ctx.fillStyle = '#d9d4ca'; ctx.fillRect(cx + 3, 44, 4, h - 90);
-      ctx.fillStyle = '#efebe3'; ctx.fillRect(cx - 10, 38, 20, 10); ctx.fillRect(cx - 10, h - 50, 20, 8);
-    }
-    ctx.fillStyle = '#e9e4da'; ctx.fillRect(0, 50, w, 6);
-  });
-}
 
 function stoneTex() {
   return canvasTex('granite', 128, 128, (ctx, w, h) => {
@@ -95,24 +52,6 @@ function stoneTex() {
   });
 }
 
-/** gopuram tier: rows of painted sculpture niches (stylised, not specific deities) */
-function gopuramTex() {
-  return canvasTex('gopuram', 256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#e9d9b2'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#c99b55'; ctx.fillRect(0, h - 18, w, 18); ctx.fillRect(0, 0, w, 8);
-    const cols = ['#b5462f', '#2f6f8f', '#3f8b4f', '#d0a02f', '#8b3f8b', '#d26a3a'];
-    for (let i = 0; i < 8; i++) {
-      const x = 8 + i * 31;
-      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x, 18, 24, h - 44);
-      ctx.fillStyle = cols[(i * 5) % cols.length];
-      ctx.beginPath(); ctx.ellipse(x + 12, 46, 7, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(x + 6, 54, 12, 30);
-      ctx.fillStyle = '#f0c987'; ctx.beginPath(); ctx.arc(x + 12, 34, 5, 0, Math.PI * 2); ctx.fill();
-      // kudu arch over niche
-      ctx.strokeStyle = '#f3e7c7'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 12, 26, 12, Math.PI, 0); ctx.stroke();
-    }
-  });
-}
 
 function houseWallTex(seed) {
   const limes = ['#efe6cf', '#f1dfb8', '#e7efe0', '#f0d8cf', '#e3e9ee'];
@@ -248,13 +187,13 @@ export function obb(ring) {
   return best;
 }
 
-const M = (o) => new THREE.MeshStandardMaterial({ roughness: 0.8, ...o });
+const M = (o) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.8, ...o }); return o.map || o.metalness > 0.5 ? m : weathered(m, { amount: 0.4, scale: 0.7, relief: 0.2, key: 'lm' }); };
 
 // ---------------------------------------------------------------- Chennai Central
 function chennaiCentral() {
   const g = new THREE.Group();
   g.name = 'Chennai Central';
-  const brick = M({ map: brickBayTex('central') });
+  const brick = bayMaterial('brick');
   const brickPlain = M({ color: '#a8402e' });
   const white = M({ color: '#efe6d6' });
   const slate = M({ color: '#7f8890', roughness: 0.5, metalness: 0.25 });
@@ -314,8 +253,8 @@ function chennaiCentral() {
   const sign = canvasTex('central-sign', 1024, 128, (ctx, w, h) => {
     ctx.fillStyle = '#f3ead6'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1f2547'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '700 46px "Noto Serif Tamil", serif'; ctx.fillText('சென்னை சென்ட்ரல்', w * 0.3, h / 2 + 4);
-    ctx.font = '600 44px "Fraunces", serif'; ctx.fillText('CHENNAI CENTRAL', w * 0.74, h / 2 + 2);
+    ctx.font = '700 46px "Arima Variable", serif'; ctx.fillText('சென்னை சென்ட்ரல்', w * 0.3, h / 2 + 4);
+    ctx.font = '600 44px "Arima Variable", serif'; ctx.fillText('CHENNAI CENTRAL', w * 0.74, h / 2 + 2);
   }, false);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.2), M({ map: sign }));
   board.position.set(-13, 12.2, 4.05);
@@ -353,7 +292,7 @@ function facadeMid(ring, dir = [0, 1]) {
 
 function riponBuilding(b) {
   const h = 17;
-  const g = footprintLandmark(b, { h, mat: M({ map: riponBayTex(), roughness: 0.7 }), roofMat: M({ color: '#b46a52' }), bayW: 4.2, storeyH: h / 3, cornice: M({ color: '#f6f3ec' }) });
+  const g = footprintLandmark(b, { h, mat: bayMaterial('ripon'), roofMat: M({ color: '#b46a52' }), bayW: 4.2, storeyH: h / 3, cornice: M({ color: '#f6f3ec' }) });
   g.name = 'Ripon Building';
   const white = M({ color: '#f7f4ee', roughness: 0.6 });
   const f = facadeMid(b.o, [0, 1]);
@@ -387,7 +326,7 @@ function riponBuilding(b) {
 
 function victoriaHall(b) {
   const h = 15;
-  const g = footprintLandmark(b, { h, mat: M({ map: brickBayTex('victoria') }), roofMat: M({ color: '#9d4b35' }), bayW: 4, storeyH: h / 2 });
+  const g = footprintLandmark(b, { h, mat: bayMaterial('brick', { color: '#ffe9df' }), roofMat: M({ color: '#9d4b35' }), bayW: 4, storeyH: h / 2 });
   g.name = 'Victoria Public Hall';
   const tile = M({ color: '#b5583b', roughness: 0.85 });
   const box = obb(b.o);
@@ -401,7 +340,7 @@ function victoriaHall(b) {
   const ca = Math.cos(box.ang), sa = Math.sin(box.ang);
   const ends = [[box.cx + ca * box.w * 0.42, box.cz + sa * box.w * 0.42], [box.cx - ca * box.w * 0.42, box.cz - sa * box.w * 0.42]];
   const east = ends[0][0] > ends[1][0] ? ends[0] : ends[1];
-  const brick = M({ map: brickBayTex('victoria') });
+  const brick = bayMaterial('brick', { color: '#ffe9df' });
   const t = new THREE.Mesh(bayBox(7.5, 30, 7.5, 3.75, 6), brick);
   t.position.set(east[0], 15, east[1]); t.rotation.y = -box.ang; t.castShadow = true; g.add(t);
   const cap = new THREE.Mesh(spire(8.2, 7, 1.1), tile);
@@ -432,7 +371,7 @@ function hipRoof(w, d, h) {
 
 function southernRailwayHQ(b) {
   const h = 20;
-  const g = footprintLandmark(b, { h, mat: M({ map: brickBayTex('central') }), roofMat: M({ color: '#8f8578' }), bayW: 4.2, storeyH: h / 3 });
+  const g = footprintLandmark(b, { h, mat: bayMaterial('brick'), roofMat: M({ color: '#8f8578' }), bayW: 4.2, storeyH: h / 3 });
   g.name = 'Southern Railway Headquarters';
   const white = M({ color: '#efe6d6' });
   const box = obb(b.o);
@@ -450,7 +389,7 @@ function southernRailwayHQ(b) {
   const ctr = centroid(b.o);
   const v = [ctr[0] - f.x, ctr[1] - f.z]; const vl = Math.hypot(...v);
   const tx = f.x + (v[0] / vl) * 5, tz = f.z + (v[1] / vl) * 5;
-  const t = new THREE.Mesh(bayBox(9, 10, 9, 4.5, 5), M({ map: brickBayTex('central') })); t.position.set(tx, h + 5, tz); t.castShadow = true; g.add(t);
+  const t = new THREE.Mesh(bayBox(9, 10, 9, 4.5, 5), bayMaterial('brick')); t.position.set(tx, h + 5, tz); t.castShadow = true; g.add(t);
   const dd = new THREE.Mesh(dome(4.4, 24), white); dd.position.set(tx, h + 10, tz); dd.castShadow = true; g.add(dd);
   return { group: g, top: [tx, h + 16, tz] };
 }
@@ -459,7 +398,7 @@ function southernRailwayHQ(b) {
 export function gopuram({ x, z, ang, w = 11, d = 7, tiers = 5 }) {
   const g = new THREE.Group();
   const base = M({ map: stoneTex() });
-  const painted = M({ map: gopuramTex(), roughness: 0.9 });
+  const painted = bayMaterial('gopuram');
   const gold = M({ color: '#d4a640', metalness: 0.7, roughness: 0.35 });
   const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   // granite base with the entrance passage
@@ -469,7 +408,7 @@ export function gopuram({ x, z, ang, w = 11, d = 7, tiers = 5 }) {
   for (let i = 0; i < tiers; i++) {
     const th = 2.5;
     const geo = new THREE.BoxGeometry(cw, th, cd);
-    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * (cw / 8));
+    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * Math.max(1, Math.round(cw / 4.2)));
     add(geo, painted, 0, y + th / 2, 0);
     add(new THREE.BoxGeometry(cw + 0.5, 0.35, cd + 0.5), M({ color: '#c99b55' }), 0, y + th, 0);
     y += th + 0.35; cw *= 0.84; cd *= 0.86;

@@ -197,7 +197,7 @@ export class Kolam {
     this.mirrors = new Set(mirrors);
     this.strokes = strokes;   // [{type:'free'|'line', pts:[[x,y]...], color?, group?}]
     this.sikkuOn = mirrors.length > 0 || strokes.length === 0;
-    this.style = { line: '#f6f1e6', bg: '#5a3a2c', width: 5, multicolor: false, colors: null, flowers: false, diyas: false, dots: true, ...style };
+    this.style = { line: '#f7f7f2', bg: '#5b6266', width: 5, multicolor: false, colors: null, flowers: false, diyas: false, dots: true, ...style };
   }
   toJSON() { return { v: 1, size: this.size, rows: this.rowsN, shape: this.shape, mirrors: [...this.mirrors], strokes: this.strokes, style: this.style, sikkuOn: this.sikkuOn }; }
   static fromJSON(j) { const k = new Kolam(j); k.sikkuOn = j.sikkuOn ?? true; return k; }
@@ -248,7 +248,19 @@ export function simplify(pts, eps = 0.04) {
  * Draw a kolam onto a 2D canvas context.
  * progress: 0..1 of total drawn length (for stroke-by-stroke playback). Returns {tip}.
  */
-export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.style.dots, highlightEdge = null, showMirrors = false, transparent = false, paths = null } = {}) {
+/** rice flour is grain, not ink: a tile of random specks in the powder's colour, used as the brush */
+const grains = new Map();
+function powder(ctx, color, dense) {
+  const key = color + dense; let t = grains.get(key);
+  if (!t) {
+    t = document.createElement('canvas'); t.width = t.height = 128; const c = t.getContext('2d'); c.fillStyle = color; c.fillRect(0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data, d = c.createImageData(128, 128); let s = 9;
+    for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s / 2147483647, k = 0.86 + v * 0.14; d.data[i] = r * k; d.data[i + 1] = g * k; d.data[i + 2] = b * k; d.data[i + 3] = dense ? 168 + v * 87 : v > 0.8 ? (v - 0.8) * 900 : 0; }
+    c.putImageData(d, 0, 0); grains.set(key, t);
+  }
+  return ctx.createPattern(t, 'repeat');
+}
+
+export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.style.dots, highlightEdge = null, showMirrors = false, wanted = null, ghost = null, floor = null, transparent = false, paths = null } = {}) {
   const S = size;
   const g = kolam.grid;
   const span = Math.max(g.cols, g.rows);
@@ -261,10 +273,7 @@ export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.s
   ctx.save();
   if (!transparent) {
     ctx.fillStyle = st.bg; ctx.fillRect(0, 0, S, S);
-    // ground texture: faint mottling like a wiped, wet earthen threshold
-    const grd = ctx.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.75);
-    grd.addColorStop(0, 'rgba(255,255,255,0.05)'); grd.addColorStop(1, 'rgba(0,0,0,0.22)');
-    ctx.fillStyle = grd; ctx.fillRect(0, 0, S, S);
+    if (floor) { ctx.globalCompositeOperation = 'luminosity'; ctx.drawImage(floor, 0, 0, S, S); ctx.globalCompositeOperation = 'source-over'; }
   } else ctx.clearRect(0, 0, S, S);
 
   const all = paths || kolam.paths();
@@ -273,24 +282,19 @@ export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.s
   const lw = (st.width / 5) * unit * 0.085;
 
   // dots (pulli)
+  if (ghost) { ctx.strokeStyle = st.line; ctx.globalAlpha = 0.22; ctx.lineWidth = lw * 1.5; ctx.lineCap = ctx.lineJoin = 'round'; for (const p of ghost) { ctx.beginPath(); p.pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke(); } ctx.globalAlpha = 1; }
+  const grainy = S >= 200, brush = (c, d) => (grainy ? powder(ctx, c, d) : c);
   if (showDots) {
-    ctx.fillStyle = st.line;
-    for (const [i, j] of g.dots) { ctx.beginPath(); ctx.arc(X(i + 0.5), Y(j + 0.5), Math.max(1.6, lw * 0.75), 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = brush(st.line, true);
+    for (const [i, j] of g.dots) { ctx.beginPath(); ctx.arc(X(i + 0.5), Y(j + 0.5), Math.max(1.6, lw * 0.95), 0, Math.PI * 2); ctx.fill(); }
   }
+  // the gaps you can still tie: a small ring between two dots. In trace mode only the ones the pattern needs.
   if (showMirrors) {
-    ctx.strokeStyle = 'rgba(201,162,74,0.85)'; ctx.lineWidth = Math.max(1.5, unit * 0.05); ctx.lineCap = 'round';
-    for (const k of kolam.mirrors) {
-      const [x, y] = k.split(',').map(Number);
-      const hx = x / 2, hy = y / 2;
-      ctx.beginPath();
-      if (x % 2 === 0) { ctx.moveTo(X(hx), Y(hy - 0.32)); ctx.lineTo(X(hx), Y(hy + 0.32)); } else { ctx.moveTo(X(hx - 0.32), Y(hy)); ctx.lineTo(X(hx + 0.32), Y(hy)); }
-      ctx.stroke();
-    }
+    ctx.lineWidth = Math.max(1.5, unit * 0.022); ctx.strokeStyle = st.line;
+    for (const k of wanted || kolam.mirrors) { if (!kolam.mirrors.has(k)) continue; const [x, y] = k.split(',').map(Number); ctx.globalAlpha = wanted ? 0.95 : 0.4; ctx.beginPath(); ctx.arc(X(x / 2), Y(y / 2), unit * (wanted ? 0.1 : 0.05), 0, Math.PI * 2); if (wanted) { ctx.fillStyle = '#ffd23f'; ctx.fill(); } else ctx.stroke(); }
+    ctx.globalAlpha = 1;
   }
-  if (highlightEdge) {
-    const [x, y] = highlightEdge; ctx.fillStyle = 'rgba(201,162,74,0.55)';
-    ctx.beginPath(); ctx.arc(X(x / 2), Y(y / 2), unit * 0.14, 0, Math.PI * 2); ctx.fill();
-  }
+  if (highlightEdge) { ctx.fillStyle = st.line; ctx.globalAlpha = 0.35; for (const [x, y] of highlightEdge) { ctx.beginPath(); ctx.arc(X(x / 2), Y(y / 2), unit * 0.17, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
 
   // lines: rice-flour look = soft under-stroke + crisp core
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -300,7 +304,7 @@ export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.s
     const color = p.color || st.line;
     const pts = p.pts;
     const draw = (w, alpha, col) => {
-      ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.globalAlpha = alpha; ctx.strokeStyle = brush(col, w < lw * 1.7 || !grainy); ctx.lineWidth = w;
       ctx.beginPath(); ctx.moveTo(X(pts[0][0]), Y(pts[0][1]));
       let rem = budget;
       for (let i = 1; i < pts.length; i++) {
@@ -311,8 +315,8 @@ export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.s
       ctx.stroke();
     };
     const w = (p.width ? (p.width / 5) * unit * 0.085 : lw);
-    draw(w * 2.1, 0.16, color);
-    draw(w, 0.95, color);
+    draw(w * 2.3, grainy ? 0.75 : 0.16, color);
+    draw(w * 1.15, 1, color);
     budget -= p.length;
   }
   ctx.globalAlpha = 1;
@@ -326,9 +330,7 @@ export function renderKolam(ctx, kolam, { size, progress = 1, showDots = kolam.s
     if (st.diyas) for (const [cx, cy] of [[0.25, 0.25], [g.cols - 0.25, 0.25], [0.25, g.rows - 0.25], [g.cols - 0.25, g.rows - 0.25]]) diya(ctx, X(cx), Y(cy), unit * 0.32);
   }
   if (tip && progress < 1) {
-    const rg = ctx.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], lw * 6);
-    rg.addColorStop(0, 'rgba(255,240,200,0.95)'); rg.addColorStop(1, 'rgba(255,240,200,0)');
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(tip[0], tip[1], lw * 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = st.line; ctx.beginPath(); ctx.arc(tip[0], tip[1], lw * 1.5, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
   return { tip, unit, ox, oy, total };
@@ -345,7 +347,7 @@ function diya(ctx, x, y, r) {
   const glow = ctx.createRadialGradient(0, -r * 0.4, 0, 0, -r * 0.4, r * 1.6);
   glow.addColorStop(0, 'rgba(255,190,90,0.6)'); glow.addColorStop(1, 'rgba(255,190,90,0)');
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -r * 0.4, r * 1.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#9c4a2f'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.7, r * 0.32, 0, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = '#7d3b2b'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.7, r * 0.32, 0, 0, Math.PI); ctx.fill();
   ctx.fillStyle = '#c0603f'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.7, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.moveTo(r * 0.45, -r * 0.05); ctx.quadraticCurveTo(r * 0.75, -r * 0.6, r * 0.5, -r * 0.95); ctx.quadraticCurveTo(r * 0.3, -r * 0.5, r * 0.45, -r * 0.05); ctx.fill();
   ctx.restore();

@@ -26,6 +26,7 @@ export function generateInfill(city, quality = 'high') {
   };
   for (const r of city.roads) for (let i = 0; i < r.p.length - 1; i++) addSeg(r.p[i], r.p[i + 1], r.w || 5);
   for (const r of city.rails) for (let i = 0; i < r.p.length - 1; i++) addSeg(r.p[i], r.p[i + 1], 8);
+  for (const r of city.waterways) for (let i = 0; i < r.p.length - 1; i++) addSeg(r.p[i], r.p[i + 1], r.w * 0.8 + 12); // nobody lives in the Cooum
   const nearSeg = (p, R) => {
     let best = null;
     const cx = Math.floor(p[0] / cell), cz = Math.floor(p[1] / cell);

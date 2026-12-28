@@ -19,12 +19,14 @@ export const CATEGORIES = [
 ];
 
 export const PALETTES = [
-  { id: 'rice', name: 'Rice flour', line: '#f6f1e6', bg: '#5a3a2c' },
-  { id: 'dawn', name: 'Margazhi dawn', line: '#fbf8f1', bg: '#2b3253' },
-  { id: 'chalk', name: 'Threshold', line: '#efe9dc', bg: '#3c3a36' },
-  { id: 'kaavi', name: 'Kaavi border', line: '#f6f1e6', bg: '#8a3b25' },
-  { id: 'pongal', name: 'Pongal colours', line: '#fbf3df', bg: '#6b3a24', multicolor: true, colors: ['#f2b630', '#e2572c', '#2f8f5b', '#f6f1e6', '#c23a6b'] },
-  { id: 'deepavali', name: 'Deepavali', line: '#ffd27a', bg: '#1d1b33', multicolor: true, colors: ['#ffd27a', '#ff8f4a', '#f6f1e6', '#e85c8a'] },
+  { id: 'stone', name: 'Wet stone', line: '#f7f7f2', bg: '#5b6266' },
+  { id: 'earth', name: 'Red earth', line: '#f7f7f2', bg: '#7c4a3c' },
+  { id: 'dung', name: 'Village yard', line: '#f7f7f2', bg: '#5c6148' },
+  { id: 'dawn', name: 'Before dawn', line: '#f4f7ff', bg: '#3c4a78' },
+  { id: 'kaavi', name: 'Kaavi', line: '#c8452f', bg: '#8f9698' },
+  { id: 'peacock', name: 'Peacock', line: '#e9fbff', bg: '#1e5f6b' },
+  { id: 'pongal', name: 'Pongal', line: '#fffdf0', bg: '#6d4740', multicolor: true, colors: ['#ffd23f', '#ff6b4a', '#5fd38d', '#fffdf0', '#ff6fa5'] },
+  { id: 'deepavali', name: 'Deepavali', line: '#ffe08a', bg: '#3a2f5e', multicolor: true, colors: ['#ffe08a', '#ff9f68', '#fffdf5', '#ff7eb0'] },
 ];
 
 const loopsBetween = (n) => (n <= 1 ? 'a single unbroken line' : `${n} interlaced loops`);
@@ -129,10 +131,10 @@ const RAW = [
     about: 'On a 7 × 7 grid the line must make many more turns. Mirrors (the gold marks in edit mode) decide where it bends back instead of crossing.',
     build: () => sikku({ size: 7, shape: 'square', sym: 'r4', seed: 23, density: 0.38 }) },
   { id: 'sikku-multi-6', cat: 'sikku', name: 'Four interlaced loops', ta: 'நான்கு சுழல்கள்', level: 2, auth: 'Traditional form', palette: 'pongal',
-    about: 'Not every sikku is a single line — many are built from several loops that interlace. Each loop is coloured separately here.',
+    about: 'Not every sikku is a single line, many are built from several loops that interlace. Each loop is coloured separately here.',
     build: () => sikku({ size: 6, shape: 'square', sym: 'r4', seed: 41, target: 4 }) },
   { id: 'pulli-star', cat: 'pulli', name: 'Joined-dot star, 7 × 7', ta: 'நட்சத்திரம்', level: 1, auth: 'Original design', palette: 'chalk',
-    about: 'In pulli kolams lines join the dots directly. This simple star of squares is an original design in that style — good for practising straight strokes.',
+    about: 'In pulli kolams lines join the dots directly. This simple star of squares is an original design in that style, good for practising straight strokes.',
     build: () => ({ size: 7, shape: 'square', strokes: starOfLines(7), sikkuOn: false }) },
   { id: 'pulli-lotus', cat: 'pulli', name: 'Thamarai (lotus), 9 × 9', ta: 'தாமரைக் கோலம்', level: 2, auth: 'Original design', palette: 'rice',
     about: 'The lotus is one of the most loved kolam motifs. This eight-fold version is an original design drawn with rotational symmetry.',
@@ -150,13 +152,13 @@ const RAW = [
     about: 'Pongal kolams are drawn in colour and show the boiling pot overflowing, sugarcane and the sun. Original design in that tradition.',
     build: () => ({ size: 9, shape: 'square', strokes: pongalPot(9), sikkuOn: false, style: { dots: false } }) },
   { id: 'pongal-sikku', cat: 'pongal', name: 'Coloured loops for Thai', ta: 'தைக் கோலம்', level: 2, auth: 'Traditional form', palette: 'pongal',
-    about: 'Several interlaced loops, each filled with festival colour — a common sight on Thai Pongal morning.',
+    about: 'Several interlaced loops, each filled with festival colour, a common sight on Thai Pongal morning.',
     build: () => ({ ...sikku({ size: 7, shape: 'diamond', sym: 'r4', seed: 61, target: 3 }), style: { multicolor: true } }) },
   { id: 'deepa', cat: 'contemporary', name: 'Agal vilakku corners', ta: 'அகல் விளக்கு', level: 1, auth: 'Original design', palette: 'deepavali',
     about: 'A contemporary festival kolam: a 5 × 5 sikku framed by clay lamps (agal vilakku) at the corners.',
     build: () => ({ ...sikku({ size: 5, shape: 'square', sym: 'r4', seed: 5 }), style: { diyas: true } }) },
   { id: 'tracks', cat: 'contemporary', name: 'Rails to Central', ta: 'தண்டவாளம்', level: 1, auth: 'Original design', palette: 'chalk',
-    about: 'A playful, modern design for this project: rails and sleepers winding across the dots — a nod to Chennai Central.',
+    about: 'A playful, modern design for this project: rails and sleepers winding across the dots, a nod to Chennai Central.',
     build: () => ({ size: 9, shape: 'square', strokes: trackKolam(9), sikkuOn: false }) },
 ];
 

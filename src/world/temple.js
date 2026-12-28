@@ -1,4 +1,7 @@
+import { palm } from '../interior/craft.js';
 import * as THREE from 'three';
+import { weathered } from '../core/glsl.js';
+import { bayMaterial } from '../core/textures.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -57,40 +60,6 @@ function adhishthanaTex() {
     }
   }, true);
 }
-/** stucco tier wall: rows of painted figures in niches between pilasters — the polychrome look of
- *  Chennai's gopurams after a kumbhabhishekam repainting. Figures are generic, not specific deities. */
-function stuccoTex(seed) {
-  return ctex('t-stucco' + seed, 512, 256, (c, w, h) => {
-    const rnd = (() => { let s = seed * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
-    c.fillStyle = '#efe2bf'; c.fillRect(0, 0, w, h);
-    const pal = ['#2f6aa6', '#3f8f5a', '#c8452f', '#e2a92a', '#7b4fa0', '#d9783a', '#1f8a8a', '#c2386b'];
-    // bays
-    for (let x = 0; x < w; x += 64) {
-      c.fillStyle = '#d9c38f'; c.fillRect(x, 0, 8, h);                     // pilaster
-      c.fillStyle = '#b89a5a'; c.fillRect(x + 8, 0, 2, h);
-      const bg = rnd() < 0.5 ? '#6a4a3a' : '#405a74';
-      c.fillStyle = bg; c.fillRect(x + 14, 46, 46, 176);                    // niche
-      // arch (makara-torana) over niche
-      c.strokeStyle = '#f6e7b8'; c.lineWidth = 5; c.beginPath(); c.arc(x + 37, 50, 22, Math.PI, 0); c.stroke();
-      c.fillStyle = '#e2a92a'; c.beginPath(); c.arc(x + 37, 26, 5, 0, Math.PI * 2); c.fill();
-      // figure: crowned head, multi-armed torso, garment
-      const col = pal[Math.floor(rnd() * pal.length)];
-      const skin = rnd() < 0.4 ? '#3f6fb0' : rnd() < 0.5 ? '#d9a06a' : '#e8c79a';
-      c.fillStyle = skin; c.beginPath(); c.ellipse(x + 37, 86, 9, 11, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#e2a92a'; c.beginPath(); c.moveTo(x + 27, 80); c.lineTo(x + 37, 58); c.lineTo(x + 47, 80); c.fill();
-      c.fillStyle = skin; c.fillRect(x + 28, 98, 18, 40);
-      c.strokeStyle = skin; c.lineWidth = 5; c.lineCap = 'round';
-      const arms = rnd() < 0.5 ? 2 : 4;
-      for (let a = 0; a < arms; a++) { const s = a % 2 ? 1 : -1, up = a > 1 ? -18 : 6; c.beginPath(); c.moveTo(x + 37 + s * 9, 104); c.lineTo(x + 37 + s * 20, 104 + up); c.stroke(); }
-      c.fillStyle = col; c.beginPath(); c.moveTo(x + 24, 136); c.lineTo(x + 50, 136); c.lineTo(x + 54, 196); c.lineTo(x + 20, 196); c.fill();
-      c.fillStyle = '#e2a92a'; c.fillRect(x + 24, 134, 26, 4);
-      c.fillStyle = '#7a5a3a'; c.fillRect(x + 18, 200, 38, 14);           // pedestal
-    }
-    // cornice band
-    c.fillStyle = '#c9a24a'; c.fillRect(0, h - 26, w, 8); c.fillStyle = '#8a5a2a'; c.fillRect(0, h - 18, w, 18);
-    c.fillStyle = '#c9a24a'; c.fillRect(0, 0, w, 10);
-  }, true);
-}
 function kaaviTex() {
   return ctex('t-kaavi', 256, 128, (c, w, h) => {
     for (let x = 0; x < w; x += 32) { c.fillStyle = (x / 32) % 2 ? '#f3ece0' : '#b0402a'; c.fillRect(x, 0, 32, h); }
@@ -111,7 +80,7 @@ function mats() {
   if (M.ready) return M;
   M.granite = new THREE.MeshStandardMaterial({ map: graniteTex(), roughness: 0.85 });
   M.adh = new THREE.MeshStandardMaterial({ map: adhishthanaTex(), roughness: 0.85 });
-  M.stucco = [0, 1, 2, 3, 4, 5].map((s) => new THREE.MeshStandardMaterial({ map: stuccoTex(s + 1), roughness: 0.8 }));
+  M.stucco = ['#ffffff', '#fff2ea', '#f0fbff', '#fffbe6', '#ffffff', '#f3fff4'].map((color) => bayMaterial('gopuram', { color }));
   M.cornice = new THREE.MeshStandardMaterial({ color: '#c79a4e', roughness: 0.75 });
   M.cream = new THREE.MeshStandardMaterial({ color: '#efe2bf', roughness: 0.8 });
   M.gold = new THREE.MeshStandardMaterial({ color: '#e0b04a', metalness: 1, roughness: 0.25 });
@@ -120,6 +89,7 @@ function mats() {
   M.paving = new THREE.MeshStandardMaterial({ map: pavingTex(), roughness: 0.9 });
   M.shrine = [new THREE.MeshStandardMaterial({ color: '#3f6fb0', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#3f8f5a', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#d9783a', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#efe2bf', roughness: 0.7 })];
   M.teak = new THREE.MeshStandardMaterial({ color: '#4a2f1c', roughness: 0.6 });
+  for (const k of ['granite', 'adh', 'cornice', 'cream', 'kaavi', 'paving']) weathered(M[k], { amount: 0.45, scale: 0.8, relief: 0.25, key: 'temple-' + k });
   M.ready = true;
   return M;
 }
@@ -137,6 +107,8 @@ function metricUV(g, sx = 4, sy = 4) {
   }
   return g;
 }
+/** box side faces are the first eight vertices */
+const s2 = (uv, i) => i < 8;
 const lathe = (pts, seg = 20) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), seg);
 
 /** gilded kalasam (finial pot) */
@@ -168,7 +140,7 @@ export function rajagopuram({ w = 15, d = 9, tiers = 7, baseH = 7.5, tierH = 2.7
   for (let t = 0; t < tiers; t++) {
     const tw = t === 0 ? cw * 0.94 : cw, td = t === 0 ? cd * 0.92 : cd;
     const wall = B(tw, tierH, td, 0, y + tierH / 2, 0);
-    { const uv = wall.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (tw / 4.2), uv.getY(i)); }
+    { const uv = wall.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round((s2(uv, i) ? td : tw) / 5.6)), uv.getY(i)); }
     g.add(mesh(wall, m.stucco[t % m.stucco.length]));
     // window openings on the long faces, one per tier on the axis (they let light & air in)
     for (const s of [-1, 1]) g.add(mesh(B(1.1, tierH * 0.55, 0.12, 0, y + tierH * 0.5, s * (td / 2 + 0.02)), m.dark, false));
@@ -224,13 +196,16 @@ function vimana({ s = 7, tiers = 3 } = {}) {
   const g = new THREE.Group();
   g.add(mesh(metricUV(B(s, 4.2, s, 0, 2.1, 0)), m.adh));
   let y = 4.2, w = s;
+  // every storey carries painted stucco figures, a moulded cornice and a row of little domed pavilions
+  const kuta = mergeGeometries([B(0.5, 0.34, 0.5, 0, 0.17, 0), B(0.62, 0.07, 0.62, 0, 0.375, 0), new THREE.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.05, 1).translate(0, 0.41, 0), new THREE.ConeGeometry(0.05, 0.2, 8).translate(0, 0.78, 0)].map((q) => (q.index ? q.toNonIndexed() : q))), spots = [];
   for (let t = 0; t < tiers; t++) {
     w *= 0.8;
-    g.add(mesh(B(w + 0.6, 0.3, w + 0.6, 0, y + 0.15, 0), m.cornice));
-    const tier = B(w, 1.5, w, 0, y + 0.3 + 0.75, 0);
-    g.add(mesh(tier, m.gold));
+    for (const [d, hh, dy] of [[0.5, 0.12, 0.06], [0.74, 0.1, 0.17], [0.56, 0.08, 0.26]]) g.add(mesh(B(w + d, hh, w + d, 0, y + dy, 0), m.cornice));
+    g.add(mesh(metricUV(B(w * 0.9, 1.5, w * 0.9, 0, y + 1.05, 0)), m.stucco[t % m.stucco.length]));
+    const n = Math.max(2, Math.round(w / 0.95)); for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * (w + 0.12); for (const e of [-1, 1]) { spots.push([u, y + 0.3, (e * (w + 0.12)) / 2]); if (i && i < n) spots.push([(e * (w + 0.12)) / 2, y + 0.3, u]); } }
     y += 1.8;
   }
+  const kt = new THREE.InstancedMesh(kuta, m.gold, spots.length); spots.forEach((q, i) => kt.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...q))); kt.castShadow = kt.receiveShadow = true; g.add(kt);
   // octagonal griva + domed shikhara, gold-plated as many main shrines are
   g.add(mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.36, 0.8, 8).translate(0, y + 0.4, 0), m.gold));
   const dome = lathe([[w * 0.5, 0], [w * 0.55, 0.3], [w * 0.5, 0.8], [w * 0.32, 1.3], [0.2, 1.6], [0, 1.65]], 8);
@@ -243,16 +218,11 @@ function vimana({ s = 7, tiers = 3 } = {}) {
 // ---------------------------------------------------------------- pillars, mandapam, objects
 function pillarGeo(h = 4.2) {
   // square base, octagonal shaft with square blocks (sadurams), corbel bracket (potika) on top
-  const parts = [B(0.62, 0.5, 0.62, 0, 0.25, 0)];
-  const segs = 3, seg = (h - 1.2) / segs;
-  for (let i = 0; i < segs; i++) {
-    const y0 = 0.5 + i * seg;
-    parts.push(new THREE.CylinderGeometry(0.27, 0.27, seg * 0.6, 8).translate(0, y0 + seg * 0.3 + seg * 0.2, 0));
-    parts.push(B(0.5, seg * 0.2, 0.5, 0, y0 + seg * 0.1, 0));
-  }
-  parts.push(B(0.5, 0.25, 0.5, 0, h - 0.6, 0));
-  parts.push(B(1.4, 0.22, 0.42, 0, h - 0.36, 0));              // potika bracket arms
-  parts.push(B(0.42, 0.22, 1.4, 0, h - 0.36, 0));
+  const parts = [B(0.7, 0.18, 0.7, 0, 0.09, 0), B(0.6, 0.36, 0.6, 0, 0.36, 0)], top = h - 0.72, y0 = 0.54, seg = (top - y0) / 3;
+  const oct = (r0, r1, a, b) => parts.push(new THREE.CylinderGeometry(r1, r0, b - a, 16).translate(0, (a + b) / 2, 0));
+  for (let i = 0; i < 3; i++) { const y = y0 + i * seg; parts.push(B(0.52, seg * 0.3, 0.52, 0, y + seg * 0.15, 0)); for (const s of [-1, 1]) parts.push(B(0.3, seg * 0.18, 0.03, 0, y + seg * 0.15, s * 0.27), B(0.03, seg * 0.18, 0.3, s * 0.27, y + seg * 0.15, 0)); oct(0.3, 0.27, y + seg * 0.3, y + seg * 0.38); oct(0.25, 0.25, y + seg * 0.38, y + seg * 0.6); oct(0.285, 0.285, y + seg * 0.6, y + seg * 0.68); oct(0.25, 0.25, y + seg * 0.68, y + seg * 0.92); oct(0.27, 0.3, y + seg * 0.92, y + seg); }
+  // the potika: a cross of brackets that taper towards the pillar, under a square abacus
+  parts.push(B(0.52, 0.24, 0.52, 0, h - 0.6, 0)); for (const [w, y] of [[0.8, h - 0.42], [1.15, h - 0.3], [1.5, h - 0.18]]) parts.push(B(w, 0.125, 0.42, 0, y, 0), B(0.42, 0.125, w, 0, y, 0)); parts.push(B(0.72, 0.13, 0.72, 0, h - 0.06, 0));
   return mergeGeometries(parts.map((p) => p.toNonIndexed ? (p.index ? p.toNonIndexed() : p) : p));
 }
 
@@ -415,11 +385,7 @@ export function templeComplex({ W = 48, D = 46, gopuramTiers = 7, withStalls = t
   // side shrines along the inner walls
   for (const s of [-1, 1]) { const sh = vimana({ s: 4.2, tiers: 1 }); sh.scale.setScalar(0.85); sh.position.set(s * (W / 2 - 6), 0, -D / 2 + 12); g.add(sh); }
   // coconut palms & a flowering tree in the corners
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#7a6450' }), frondMat = new THREE.MeshStandardMaterial({ color: '#4f7f35', side: THREE.DoubleSide });
-  for (const [x, z, h] of [[-W / 2 + 4, D / 2 - 5, 11], [W / 2 - 4, D / 2 - 6, 10], [-W / 2 + 5, -D / 2 + 4, 12], [W / 2 - 5, -D / 2 + 5, 9.5]]) {
-    g.add(mesh(new THREE.CylinderGeometry(0.15, 0.24, h, 8).translate(x, h / 2, z), trunkMat));
-    for (let k = 0; k < 9; k++) { const f = new THREE.ConeGeometry(0.5, 4, 4, 1, true); f.translate(0, 2, 0); f.rotateX(1.15); f.rotateY((k / 9) * Math.PI * 2); f.scale(1, 1, 1); const fm = mesh(f, frondMat); fm.position.set(x, h, z); g.add(fm); }
-  }
+  for (const [x, z, h] of [[-W / 2 + 4, D / 2 - 5, 11], [W / 2 - 4, D / 2 - 6, 10], [-W / 2 + 5, -D / 2 + 4, 12], [W / 2 - 5, -D / 2 + 5, 9.5]]) { const p = palm(h); p.position.set(x, 0, z); p.rotation.y = x; g.add(p); }
   if (withStalls) { const st = archanaStalls(3); st.position.set(-W / 2 + 10, 0, D / 2 + 4); g.add(st); }
   g.userData = { lights, gopuramHeight: gop.userData.height, axis: { gate: [0, D / 2], sanctum: [0, -D / 2 + 9.5] }, W, D };
   return g;

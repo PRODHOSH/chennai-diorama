@@ -1,9 +1,16 @@
+import './styles.css';
+import { icon, hydrate } from './ui/icons.js';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { Engine } from './core/engine.js';
+import { Engine, detectQuality } from './core/engine.js';
 import { state, on, toast, hash } from './core/state.js';
 import { loadCity, centroid, nearestOnLine } from './world/geo.js';
 import { buildGround } from './world/ground.js';
+import { loadTextures, preloadTextures } from './core/textures.js';
+import { buildLandcover } from './world/landcover.js';
+import { Air } from './world/air.js';
+import { loadRegion, regionMask, buildRegion, REGION_BOUNDS } from './world/region.js';
+import { COAST } from './world/coast.js';
 import { buildBuildings } from './world/buildings.js';
 import { buildLandmarks, traditionalHouse, pickHouse, CENTRAL_ZONE, LANDMARK_IDS, nearestRoad } from './world/landmarks.js';
 import { buildNature, makeBuildingIndex } from './world/nature.js';
@@ -32,36 +39,40 @@ const $ = (s) => document.querySelector(s);
 document.body.classList.toggle('reduce-motion', state.reduceMotion);
 
 // ---------------------------------------------------------------- loader kolam
-const loaderK = presetKolam('sikku-5-diamond', { bg: '#1b2040', line: '#e2c47e' });
+hydrate();
+const loaderK = presetKolam('sikku-5-diamond', { line: '#00596b' });
 const loaderPaths = loaderK.paths();
 let loaderP = 0, loaderRaf;
 (function drawLoader() {
   const cv = $('#loader-kolam');
   const ctx = cv.getContext('2d');
   loaderP = (loaderP + 0.004) % 1.25;
-  renderKolam(ctx, loaderK, { size: 220, progress: Math.min(1, loaderP), paths: loaderPaths, transparent: true });
+  renderKolam(ctx, loaderK, { size: 440, progress: Math.min(1, loaderP), paths: loaderPaths, transparent: true });
   loaderRaf = requestAnimationFrame(drawLoader);
 })();
-const setLoad = (t, p) => { $('#loader-text').textContent = t; $('#loader-progress').style.width = Math.round(p * 100) + '%'; };
+const setLoad = (t, p) => { $('#loader-text').textContent = t; $('#loader-progress').style.transform = `scaleX(${p})`; };
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 boot().catch((err) => {
   console.error(err);
-  setLoad('Something went wrong while building the city: ' + err.message, 1);
+  setLoad('The city could not be built. Reload to try again. ' + err.message, 1);
 });
 
 async function boot() {
   const fetchProbe = probeFetch(); // runs while the city loads
-  setLoad('Fetching OpenStreetMap streets of Park Town…', 0.05);
-  const city = await loadCity((p) => setLoad('Fetching OpenStreetMap streets of Park Town…', 0.05 + p * 0.25));
+  setLoad('Opening the map', 0.05);
+  const regionP = loadRegion(detectQuality()); // the wider city downloads alongside the core
+  const texP = preloadTextures();
+  const city = await loadCity((p) => setLoad('Opening the map', 0.05 + p * 0.25));
   await frame();
 
   const engine = new Engine($('#stage'));
-  engine.bounds = city.meta.bounds;
+  engine.bounds = REGION_BOUNDS;
   const scene = engine.scene;
+  await loadTextures(engine, texP);
 
   // ---- story houses: real small buildings on real lanes, re-rendered as Tamil homes
-  setLoad('Choosing doorsteps in Chintadripet and George Town…', 0.34);
+  setLoad('Finding doorsteps in Chintadripet', 0.34);
   await frame();
   const used = new Set();
   const houses = [];
@@ -74,7 +85,7 @@ async function boot() {
   }
 
   // ---- buildings
-  setLoad('Raising 2,400 buildings from their footprints…', 0.42);
+  setLoad('Raising George Town and Park Town', 0.42);
   await frame();
   // ---- Kandha Kottam: place the temple complex facing its street, beside its real tank
   const TW = 42, TD = 44;
@@ -115,6 +126,7 @@ async function boot() {
   city.buildings.push(...infill);
   const replaceIds = new Set(houses.filter((h) => !h.apartment).map((h) => h.b.id));
   const buildings = buildBuildings(city, {
+    engine,
     exclude: [CENTRAL_ZONE, (b) => LANDMARK_IDS.has(b.id), (b) => replaceIds.has(b.id), inTemple],
     overrides: {
       1115820281: { h: 30, lv: 9, wall: '#e8ddc9', cls: 1 },          // Moore Market Complex (suburban terminal)
@@ -125,12 +137,22 @@ async function boot() {
   });
   scene.add(buildings.group);
 
-  setLoad('Laying roads, rails and the Cooum…', 0.55);
+  setLoad('Letting the Cooum in', 0.55);
   await frame();
-  const ground = buildGround(city, engine);
+  const land = buildLandcover(city);
+  const ground = buildGround(city, engine, land);
   scene.add(ground.group);
 
-  setLoad('Building Central, Ripon and Victoria Hall…', 0.64);
+  setLoad('Laying the coast, the runways and 420,000 roofs', 0.6);
+  await frame();
+  const region = await regionP, mask = regionMask(region);
+  ground.water.uniforms.tReg.value = mask.uniforms.tReg.value; ground.water.uniforms.uReg.value.copy(mask.uniforms.uReg.value);
+  land.uniforms.tReg.value = mask.uniforms.tReg.value; land.uniforms.uReg.value.copy(mask.uniforms.uReg.value);
+  const wider = buildRegion(region, engine, { ground, mask, landmarks: COAST });
+  scene.add(wider.group); ground.group.sea.visible = true;
+  await frame();
+
+  setLoad('Building Central and Ripon', 0.68);
   await frame();
   const lm = buildLandmarks(city);
   scene.add(lm.group);
@@ -151,20 +173,20 @@ async function boot() {
     scene.add(house);
   }
 
-  setLoad('Planting neem and rain trees…', 0.72);
+  setLoad('Planting neem and rain trees', 0.72);
   await frame();
   const street = buildStreetLife(city, { excludeIds: replaceIds, engine });
   scene.add(street.group);
   const names = buildNames(city, { excludeIds: replaceIds });
   scene.add(names.group);
   const bidx = makeBuildingIndex(city);
-  const nature = buildNature(city, bidx, engine);
+  const nature = buildNature(city, bidx, engine, land, region);
   scene.add(nature.group);
   const traffic = buildTraffic(city, engine);
   scene.add(traffic.group);
   traffic.setVisible(state.traffic);
 
-  setLoad('Sweeping thresholds for kolams…', 0.8);
+  setLoad('Sweeping the doorsteps', 0.8);
   await frame();
   const doorsteps = computeDoorsteps(city, [
     { c: [-600, 600], r: 260, tag: 'chintadripet' },
@@ -173,7 +195,8 @@ async function boot() {
     { c: [150, -300], r: 150, tag: 'parktown' },
   ], engine.quality === 'low' ? 45 : 95);
   const env = new Environment(engine, city, { buildings, nature, ground, doorsteps, houses });
-  env.streetLife = { setNight: (k) => { street.setNight(k); names.setNight(k); } }; street.setNight(0);
+  env.traffic = traffic; traffic.setNight(0);
+  env.streetLife = { setNight: (k) => { street.setNight(k); names.setNight(k); wider.setNight(k); } }; street.setNight(0);
   const sound = new Soundscape();
   const fireworks = new Fireworks(scene, [[199, 527], [-374, -719], [-413, -333], [-30, 520]], (s) => {
     const t = engine.controls.target; sound.boom(Math.hypot(s.x - t.x, s.z - t.z) + engine.camera.position.distanceTo(t) * 0.5);
@@ -189,8 +212,12 @@ async function boot() {
   if (lm.anchors.ripon) strikeTargets.push(new THREE.Vector3(...lm.anchors.ripon.pos));
   if (lm.anchors.kandhakottam) strikeTargets.push(new THREE.Vector3(...lm.anchors.kandhakottam.pos).setY(lm.anchors.kandhakottam.pos[1] - 4));
   buildings.meta.filter((m) => !m.est).sort((a, b) => b.h - a.h).slice(0, 8).forEach((m) => strikeTargets.push(new THREE.Vector3(m.c[0], m.h, m.c[1])));
-  const weather = new Weather(engine, { strikeTargets });
+  const weather = new Weather(engine, { strikeTargets, sky: env.skyDome });
   env.rain = weather;
+  const smoke = [];
+  if (temple) for (const [x, y, z] of [[-3, 1.4, 14], [3, 1.4, 12], [0, 3, -6]]) { const w = temple.toWorld([x, z]); smoke.push([w[0], y, w[1], 1]); }
+  for (const d of doorsteps.filter((d) => hash(d.id * 5) < 0.09).slice(0, 14)) smoke.push([d.p[0], 1.2, d.p[1], 0.7]);
+  env.air = new Air(engine, { smoke }); env.air.set(env.params);
   let stormT = 3;
   engine.onUpdate((dt) => {
     if (env.weather !== 'storm') return;
@@ -248,11 +275,11 @@ async function boot() {
     const narrow = window.innerWidth < 860;
     const off = narrow ? 0 : cam.dist * 0.16;
     const az = cam.az ?? 0;
-    const tx = p._focus[0] + Math.cos(az) * off, tz = p._focus[1] - Math.sin(az) * off;
+    const up = narrow ? cam.dist * 0.27 : 0, tx = p._focus[0] + Math.cos(az) * off + Math.sin(az) * up, tz = p._focus[1] - Math.sin(az) * off + Math.cos(az) * up;
     pins.setActive(p);
     const sel = buildings.meta.findIndex((m) => Math.hypot(m.c[0] - p._focus[0], m.c[1] - p._focus[1]) < 4);
     buildings.material.userData.uniforms.uSelect.value = sel;
-    const fly = engine.flyTo({ target: [tx, 0, narrow ? tz + cam.dist * 0.18 : tz], dist: cam.dist, polar: cam.polar, azimuth: az, duration: 2.0 });
+    const fly = engine.flyTo({ target: [tx, 0, tz], dist: cam.dist, polar: cam.polar, azimuth: az, duration: 2.0 });
     if (open) setTimeout(() => story.open(p), state.reduceMotion ? 0 : 650);
     return fly;
   }
@@ -274,7 +301,8 @@ async function boot() {
   // ---- modes
   const modeBtns = document.querySelectorAll('.modes button');
   function setMode(m) {
-    env.setMode(m);
+    const was = env.mode; env.setMode(m);
+    if (m === 'monsoon' || was === 'monsoon') { const w = m === 'monsoon' ? 'rain' : 'clear'; env.setWeather(w); sound.setWeather(w); }
     modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     $('#btn-fireworks').hidden = m !== 'deepavali';
     fireworks.setActive(m === 'deepavali' && state.fireworks);
@@ -288,12 +316,11 @@ async function boot() {
 
   // ---- time & weather panel
   const skyBtn = $('#btn-sky'), skyPanel = $('#sky-panel');
-  const swatch = { dawn: 'linear-gradient(#2b3a66,#e7b7a8)', morning: 'linear-gradient(#9fc0dc,#e9dccb)', noon: 'linear-gradient(#86b4dc,#fffaf0)', golden: 'linear-gradient(#7fb2da,#f6d39a)', evening: 'linear-gradient(#4a5d92,#f2a66a)', night: 'linear-gradient(#0b0f2a,#3a2b56)', clear: 'radial-gradient(#ffd56b 40%,#9fc0dc 42%)', haze: 'linear-gradient(#f0dcb4,#e9d2a8)', rain: 'repeating-linear-gradient(110deg,#6f7884 0 3px,#9aa3ad 3px 6px)', storm: 'linear-gradient(135deg,#3c434e 45%,#ffe680 47%,#3c434e 52%)' };
   const renderSky = () => {
-    $('#sky-times').innerHTML = Object.entries(TIMES).map(([k, t]) => `<button data-time="${k}" aria-pressed="${env.time === k}"><i style="background:${swatch[k]}"></i>${t.label}<span class="ta">${t.ta}</span></button>`).join('');
-    $('#sky-weather').innerHTML = Object.entries(WEATHERS).map(([k, w]) => `<button data-weather="${k}" aria-pressed="${env.weather === k}"><i style="background:${swatch[k]}"></i>${w.label}<span class="ta">${w.ta}</span></button>`).join('');
+    $('#sky-times').innerHTML = Object.entries(TIMES).map(([k, t]) => `<button data-time="${k}" aria-pressed="${env.time === k}">${t.label}</button>`).join('');
+    $('#sky-weather').innerHTML = Object.entries(WEATHERS).map(([k, w]) => `<button data-weather="${k}" aria-pressed="${env.weather === k}">${w.label}</button>`).join('');
     skyPanel.querySelectorAll('[data-time]').forEach((b) => b.onclick = () => { env.setTime(b.dataset.time); renderSky(); });
-    skyPanel.querySelectorAll('[data-weather]').forEach((b) => b.onclick = () => { env.setWeather(b.dataset.weather); sound.setWeather(b.dataset.weather); renderSky(); if (b.dataset.weather === 'storm') toast('Thunderstorm — turn on sound to hear it roll over the city.'); });
+    skyPanel.querySelectorAll('[data-weather]').forEach((b) => b.onclick = () => { env.setWeather(b.dataset.weather); sound.setWeather(b.dataset.weather); renderSky(); if (b.dataset.weather === 'storm') toast('Thunderstorm, turn on sound to hear it roll over the city.'); });
   };
   skyBtn.onclick = () => { const open = skyPanel.hidden; skyPanel.hidden = !open; skyBtn.setAttribute('aria-expanded', String(open)); if (open) renderSky(); };
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sky-wrap')) { skyPanel.hidden = true; skyBtn.setAttribute('aria-expanded', 'false'); } });
@@ -328,7 +355,7 @@ async function boot() {
     mesh.rotation.y = Math.atan2(slot.n[0], slot.n[1]);
     mesh.renderOrder = 4;
     scene.add(mesh);
-    const place = { id: 'kolam-' + slotId, cat: 'community', kind: 'community', icon: 'kolam', name: community ? `A visitor’s kolam${by ? ' · ' + by : ''}` : 'Your kolam', ta: 'கோலம்', sub: `${slot.label} · ${slot.street}`,
+    const place = { id: 'kolam-' + slotId, cat: 'community', kind: 'community', icon: 'kolam', name: community ? `A visitor’s kolam${by ? ', ' + by : ''}` : 'Your kolam', ta: 'கோலம்', sub: `${slot.label}, ${slot.street}`,
       _focus: [mesh.position.x, mesh.position.z], cam: { dist: 40, polar: 0.75, az: 0.3 }, kolamJSON: json,
       stories: [{ id: 'k', title: 'A kolam on the threshold', body: [{ p: community ? 'Drawn by a visitor in the Kolam Studio and shared through Cloudinary.' : 'You drew this in the Kolam Studio. It is saved in this browser and drawn on this doorstep whenever you visit.' }, { kolamJSON: true }, { action: 'studio:', label: 'Open the Kolam Studio' }] }] };
     pins.add(place, [mesh.position.x, 5, mesh.position.z]);
@@ -344,7 +371,7 @@ async function boot() {
     onPlace: (json, slotId) => placeKolam(json, slotId),
     getSlots: () => slots.map((s) => ({ ...s, kolam: placed.has(s.id) })),
     onShare: async (blob, json, slotId) => {
-      if (!cfg.canUpload) { toast('Sharing needs Cloudinary — open Menu → Cloudinary settings.'); return; }
+      if (!cfg.canUpload) { toast('Sharing needs Cloudinary, open Menu → Cloudinary settings.'); return; }
       try {
         await upload(blob, { tags: ['kolam', 'slot-' + slotId], context: { caption: 'Kolam from the Studio', place: 'home-kolam', category: 'community', kolam: JSON.stringify(json).slice(0, 7000) } });
         toast('Shared! Your kolam is on Cloudinary for other visitors.');
@@ -357,8 +384,8 @@ async function boot() {
   const origBlock = story.block.bind(story);
   story.block = (b) => {
     if (b.kolamJSON && story.place?.kolamJSON) {
-      const el = document.createElement('figure'); el.style.cssText = 'margin:16px 0;text-align:center';
-      const cv = document.createElement('canvas'); cv.width = cv.height = 760; cv.style.cssText = 'width:100%;max-width:380px;border-radius:14px';
+      const el = document.createElement('figure'); el.className = 'k-fig';
+      const cv = document.createElement('canvas'); cv.width = cv.height = 760;
       el.appendChild(cv);
       const k = Kolam.fromJSON(story.place.kolamJSON); const paths = k.paths(); let p = 0;
       const loop = () => { if (!cv.isConnected) return; p = Math.min(1, p + 0.004); renderKolam(cv.getContext('2d'), k, { size: 760, progress: p, paths }); if (p < 1) requestAnimationFrame(loop); };
@@ -376,7 +403,7 @@ async function boot() {
 
   // ---- community contributions (Cloudinary) -------------------------------
   function loadLocalContributions() { try { return JSON.parse(localStorage.getItem('nc.contrib') || '[]'); } catch { return []; } }
-  function toMedia(c) { return { src: c.publicId ? { publicId: c.publicId } : c.url, kind: c.type === 'video' ? 'video' : 'image', caption: c.title + (c.story ? ' — ' + c.story.slice(0, 140) : ''), author: c.by || 'A visitor', poster: c.type === 'video' && cfg.cloud ? `https://res.cloudinary.com/${cfg.cloud}/video/upload/so_1,c_fill,g_auto,w_360,h_360/${c.publicId}.jpg` : null }; }
+  function toMedia(c) { return { src: c.publicId ? { publicId: c.publicId } : c.url, kind: c.type === 'video' ? 'video' : 'image', caption: c.title + (c.story ? ', ' + c.story.slice(0, 140) : ''), author: c.by || 'A visitor', poster: c.type === 'video' && cfg.cloud ? `https://res.cloudinary.com/${cfg.cloud}/video/upload/so_1,c_fill,g_auto,w_360,h_360/${c.publicId}.jpg` : null }; }
   const communityPins = new Map();
   function addCommunityPin(c) {
     const host = places.find((p) => p.id === c.place) || places[0];
@@ -384,7 +411,7 @@ async function boot() {
     const n = communityPins.size;
     const a = hash(n + 7) * Math.PI * 2, r = 10 + (n % 4) * 5;
     const pos = [host._focus[0] + Math.cos(a) * r, 8, host._focus[1] + Math.sin(a) * r];
-    const place = { id: 'c-' + c.publicId, cat: 'community', kind: 'community', name: c.title || 'A shared memory', sub: `Shared${c.by ? ' by ' + c.by : ''} · near ${host.name}`, _focus: [pos[0], pos[2]], cam: { dist: 120, polar: 0.9 },
+    const place = { id: 'c-' + c.publicId, cat: 'community', kind: 'community', name: c.title || 'A shared memory', sub: `Shared${c.by ? ' by ' + c.by : ''}, near ${host.name}`, _focus: [pos[0], pos[2]], cam: { dist: 120, polar: 0.9 },
       heroSrc: c.type === 'image' ? { publicId: c.publicId } : null,
       stories: [{ id: 'c', title: c.title || 'A memory', body: [c.story ? { lede: c.story } : { p: 'A memory shared by a visitor.' }, { gallery: [toMedia(c)] }, c.aiTags?.length ? { chips: c.aiTags, label: 'Tagged by Cloudinary AI' } : { p: '' }, c.festival ? { note: `Festival: ${c.festival}` } : { p: '' }, { action: 'contribute', label: 'Share your own memory' }] }] };
     communityPins.set(c.publicId, place);
@@ -400,7 +427,7 @@ async function boot() {
   }
   contributions.forEach(addCommunityPin);
   async function refreshCloud() {
-    $('#cloud-status').textContent = cfg.enabled ? `Connected cloud: ${cfg.cloud}${cfg.canUpload ? ' · uploads on' : ''}` : 'Not configured — tap to connect';
+    $('#cloud-status').textContent = cfg.enabled ? `Connected cloud: ${cfg.cloud}${cfg.canUpload ? ', uploads on' : ''}` : 'Not connected';
     if (!cfg.enabled) return;
     const { items, status } = await listTagged();
     for (const it of items) {
@@ -419,7 +446,7 @@ async function boot() {
         if (!contributions.some((x) => x.publicId === c.publicId)) { contributions.push(c); addCommunityPin(c); }
       }
     }
-    if (status === 'list-restricted') console.info('Cloudinary resource list is restricted — enable it in Settings → Security to show everyone’s memories.');
+    if (status === 'list-restricted') console.info('Cloudinary resource list is restricted, enable it in Settings → Security to show everyone’s memories.');
   }
   refreshCloud();
 
@@ -451,7 +478,7 @@ async function boot() {
     if (idx >= 0) {
       const m = buildings.meta[idx];
       const place = placeNear(m.c, 30);
-      tip.innerHTML = m.name ? `<b>${escapeHtml(m.name)}</b>${m.nameTa ? `<span class="ta">${m.nameTa}</span><br>` : ''}<small>${m.levels} floor${m.levels > 1 ? 's' : ''} · OpenStreetMap${place ? ' · click for its story' : ''}</small>` : `<b>${kindLabel(m)}</b><small>${m.levels} floor${m.levels > 1 ? 's' : ''}${m.est ? " · estimated infill — this block isn’t mapped in OpenStreetMap yet" : " · footprint from OpenStreetMap"}${place ? ' · click: ' + escapeHtml(place.name) : ''}</small>`;
+      tip.innerHTML = m.name ? `<b>${escapeHtml(m.name)}</b>${m.nameTa ? `<span class="ta">${m.nameTa}</span><br>` : ''}<small>${m.levels} floor${m.levels > 1 ? 's' : ''}, OpenStreetMap${place ? ', click for its story' : ''}</small>` : `<b>${kindLabel(m)}</b><small>${m.levels} floor${m.levels > 1 ? 's' : ''}${m.est ? ", estimated infill, this block isn’t mapped in OpenStreetMap yet" : ", footprint from OpenStreetMap"}${place ? ', click: ' + escapeHtml(place.name) : ''}</small>`;
       tip.hidden = false; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
       canvas.style.cursor = place ? 'pointer' : 'default';
     } else { tip.hidden = true; canvas.style.cursor = 'grab'; }
@@ -470,7 +497,7 @@ async function boot() {
       if (!p && hit.object === buildings.mesh) {
         const m = buildings.meta[buildings.findIndex(hit.faceIndex)];
         buildings.material.userData.uniforms.uSelect.value = buildings.findIndex(hit.faceIndex);
-        toast(m.est ? 'Estimated building — this block isn’t mapped in OpenStreetMap yet, so we infill it' : `${m.name || kindLabel(m)} · ${m.levels} floor${m.levels > 1 ? 's' : ''} · OSM way ${m.id}`);
+        toast(m.est ? 'Estimated building, this block isn’t mapped in OpenStreetMap yet, so we infill it' : `${m.name || kindLabel(m)}, ${m.levels} floor${m.levels > 1 ? 's' : ''}, OSM way ${m.id}`);
       }
     } else if (g) p = placeNear([g.x, g.z], 25);
     if (p) openPlace(p);
@@ -495,8 +522,8 @@ async function boot() {
     go() {
       clearTimeout(this.t);
       const p = places.find((x) => x.id === this.def.stops[this.i]);
-      $('#tour-step').textContent = `Stop ${this.i + 1} of ${this.def.stops.length} · ${p?.name || ''}`;
-      $('#tour-play').textContent = this.playing ? '❚❚' : '▶';
+      $('#tour-step').textContent = `Stop ${this.i + 1} of ${this.def.stops.length}, ${p?.name || ''}`;
+      $('#tour-play').innerHTML = icon(this.playing ? 'pause' : 'play');
       if (!p) return this.next();
       this.driving = true;
       story.close(true);
@@ -506,8 +533,8 @@ async function boot() {
     },
     next() { if (this.i < this.def.stops.length - 1) { this.i++; this.go(); } else this.finish(); },
     prev() { if (this.i > 0) { this.i--; this.go(); } },
-    toggle() { this.playing = !this.playing; $('#tour-play').textContent = this.playing ? '❚❚' : '▶'; $('#tour-play').setAttribute('aria-label', this.playing ? 'Pause journey' : 'Resume journey'); clearTimeout(this.t); if (this.playing) this.t = setTimeout(() => this.next(), 9000); },
-    finish() { const end = this.def.end; this.stop(); if (end === 'studio') studio.open('sikku-5-diamond'); else toast('Journey complete. Keep exploring — or try another from the menu.'); },
+    toggle() { this.playing = !this.playing; $('#tour-play').innerHTML = icon(this.playing ? 'pause' : 'play'); $('#tour-play').setAttribute('aria-label', this.playing ? 'Pause journey' : 'Resume journey'); clearTimeout(this.t); if (this.playing) this.t = setTimeout(() => this.next(), 9000); },
+    finish() { const end = this.def.end; this.stop(); if (end === 'studio') studio.open('sikku-5-diamond'); else toast('Journey complete. Keep exploring, or try another from the menu.'); },
     stop() { clearTimeout(this.t); this.active = false; $('#tour-bar').hidden = true; },
   };
   $('#tour-next').onclick = () => tour.next(); $('#tour-prev').onclick = () => tour.prev();
@@ -519,13 +546,13 @@ async function boot() {
     const list = pool.length ? pool : places.filter((p) => p.kind !== 'community');
     const p = list[Math.floor(Math.random() * list.length)];
     menu(false);
-    toast(pool.length ? `Discovering: ${p.name}` : 'You’ve seen every story — here’s one again.');
+    toast(pool.length ? `Discovering: ${p.name}` : 'You’ve seen every story, here’s one again.');
     openPlace(p);
   }
 
   // ---- menu & settings -------------------------------------------------------
   const menuEl = $('#menu'), menuBtn = $('#btn-menu');
-  function menu(open) { menuEl.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); if (open) menuEl.querySelector('.menu-item').focus(); }
+  function menu(open) { menuEl.hidden = !open; document.body.classList.toggle('panel-open', open && innerWidth < 860); menuBtn.setAttribute('aria-expanded', String(open)); if (open) menuEl.querySelector('.menu-item').focus(); }
   menuBtn.onclick = () => menu(menuEl.hidden);
   menuEl.querySelector('[data-close="menu"]').onclick = () => menu(false);
   $('#m-discover').onclick = discover;
@@ -558,7 +585,7 @@ async function boot() {
   const setLvl = $('#set-fw-level'); setLvl.value = state.fireworksLevel;
   setLvl.oninput = () => { state.fireworksLevel = +setLvl.value; localStorage.setItem('nc.fwLevel', setLvl.value); };
   const setQ = $('#set-quality'); setQ.value = localStorage.getItem('nc.quality') || 'auto';
-  setQ.onchange = () => { localStorage.setItem('nc.quality', setQ.value); toast('Quality changes apply after reload.'); };
+  setQ.onchange = () => { localStorage.setItem('nc.quality', setQ.value); toast('Reload the page to use the new setting'); };
 
   // ---- camera controls -------------------------------------------------------
   const home = { target: [-40, 0, 40], dist: 1500, polar: 0.86, azimuth: -0.42 };
@@ -571,13 +598,18 @@ async function boot() {
 
   // ---- sound
   const sndBtn = $('#btn-sound'), vol = $('#vol');
-  sndBtn.onclick = () => { const on = sndBtn.getAttribute('aria-pressed') !== 'true'; sound.setOn(on); sndBtn.setAttribute('aria-pressed', String(on)); sndBtn.setAttribute('aria-label', on ? 'Turn off soundscape' : 'Turn on soundscape'); vol.hidden = !on; if (on) toast('Soundscape on — synthesised in your browser. Zoom in near Central or a temple.'); };
+  sndBtn.onclick = () => { const on = sndBtn.getAttribute('aria-pressed') !== 'true'; sound.setOn(on); sndBtn.setAttribute('aria-pressed', String(on)); sndBtn.setAttribute('aria-label', on ? 'Turn off soundscape' : 'Turn on soundscape'); vol.hidden = !on; if (on) toast('Soundscape on, synthesised in your browser. Zoom in near Central or a temple.'); };
   vol.oninput = () => sound.setVolume(+vol.value);
   engine.onUpdate(() => { const t = engine.controls.target; sound.setListener(t.x, t.z, engine.camera.position.distanceTo(t)); });
 
   // ---- compass
-  const compass = $('#compass');
-  engine.onUpdate(() => { const az = engine.controls.getAzimuthalAngle(); compass.style.setProperty('--rot', `${(-az * 180) / Math.PI}deg`); compass.firstElementChild.style.transform = `rotate(${(-az * 180) / Math.PI}deg) translateY(-1px)`; });
+  const compass = $('#compass'), cPos = $('#chart-pos'), cBar = $('#chart-scale i'), cLen = $('#chart-scale b'); let cAcc = 1;
+  engine.onUpdate((dt) => {
+    if ((cAcc += dt) < 0.1) return; cAcc = 0; const t = engine.controls.target, d = engine.camera.position.distanceTo(t);
+    compass.style.setProperty('--rot', `${((engine.controls.getAzimuthalAngle() * 180) / Math.PI).toFixed(1)}deg`);
+    cPos.textContent = `${(13.0825 - t.z / 110574).toFixed(4)}° N, ${(80.2755 + t.x / 108433).toFixed(4)}° E`;
+    const mpp = (2 * d * Math.tan((engine.camera.fov * Math.PI) / 360)) / innerHeight, m = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].findLast((v) => v / mpp <= 110) || 5; cBar.style.width = m / mpp + 'px'; cLen.textContent = m < 1000 ? m + ' m' : m / 1000 + ' km';
+  });
 
   // ---- keyboard
   window.addEventListener('keydown', (e) => {
@@ -593,7 +625,7 @@ async function boot() {
     else if (k === 'q' || k === 'Q') rotate(-Math.PI / 8); else if (k === 'e' || k === 'E') rotate(Math.PI / 8);
     else if (k === 'k' || k === 'K') studio.open();
     else if (k === 'm' || k === 'M') toggleMetro();
-    else if (['1', '2', '3', '4'].includes(k)) setMode(['everyday', 'margazhi', 'pongal', 'deepavali'][+k - 1]);
+    else if (['1', '2', '3', '4', '5'].includes(k)) setMode(['everyday', 'monsoon', 'margazhi', 'pongal', 'deepavali'][+k - 1]);
   });
 
   // dim pins of other categories while a story is open on mobile
@@ -601,21 +633,22 @@ async function boot() {
 
   // ---------------------------------------------------------------- go!
   await fetchProbe;
-  setLoad('Opening the doors…', 1);
-  window.__nc = { engine, city, buildings, env, places, houses, doorsteps, studio, fireworks, openPlace, setMode, story, interior, metro, weather, names, film };
+  setLoad('Ready', 1);
+  window.__nc = { region, wider, engine, city, buildings, env, places, houses, doorsteps, studio, fireworks, openPlace, setMode, story, interior, metro, weather, names, film };
   engine.start();
   // cinematic establishing shot
   engine.flyTo({ target: [-10, 0, -30], dist: 2400, polar: 0.62, azimuth: -0.9, duration: 0.001 });
   await frame();
   cancelAnimationFrame(loaderRaf);
   $('#loader').classList.add('done');
-  await engine.flyTo({ ...home, duration: state.reduceMotion ? 0.001 : 4.2 });
-  if (!localStorage.getItem('nc.onboarded')) {
+  // deep link: #place=central or #studio. Skip the opening flight, the visitor asked for something.
+  const hashPlace = places.find((p) => p.id === new URLSearchParams(location.hash.slice(1)).get('place'));
+  const linked = hashPlace || location.hash === '#studio';
+  await engine.flyTo({ ...home, duration: linked || state.reduceMotion ? 0.001 : 4.2 });
+  if (!linked && !localStorage.getItem('nc.onboarded')) {
     onboardingModal(modal, { onDone: () => localStorage.setItem('nc.onboarded', '1') });
   }
-  // deep link: #place=central or #studio
-  const hashPlace = new URLSearchParams(location.hash.slice(1)).get('place');
-  if (hashPlace) { const p = places.find((x) => x.id === hashPlace); if (p) openPlace(p); }
+  if (hashPlace) openPlace(hashPlace);
   if (location.hash === '#studio') studio.open();
   void testConnection; void CATS; void gsap; void centroid; void nearestOnLine;
 }
